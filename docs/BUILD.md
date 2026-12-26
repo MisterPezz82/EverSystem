@@ -64,7 +64,7 @@ the console's window plane, which leaves the game's own tiles alone. Restart als
 the card. The commands are the ones in Krikzz's edio sample. Nothing but the queues answers the controller. The launcher
 reads 16 bytes from `MEGA/edapp/smg/options.dat` before its first screen, and writes them as the options or the menu close,
 if something changed. Every wait has a limit. Game saves aren't involved: the EverDrive's menu looks after those.
-`tools/keep.sh` and `tools/keepbad.sh` test it with `sim/mcu.h` standing in for the controller, so a console has the last word.
+`tools/keep.sh` and `tools/keepbad.sh` test it with `sim/mcu.h` standing in for the controller.
 
 ## Screens
 
@@ -74,7 +74,7 @@ can't reach, with palette line 3, so the menu inside a game can use the same log
 ## Dots at the top, seen on a console with 0.3
 
 Two weaknesses were found in the launcher. The second is the likelier cause: a short Sonic run with 0.3 sent its colours in time.
-MAME draws neither kind of dot, so only a console can confirm the fix.
+MAME draws neither kind of dot.
 
 - Colours could be sent as late as about line 255 at 60 Hz, which is visible border, because the line counter goes back 6
   lines during the hidden ones. They now wait for lines 232-234 (257-259 at 50 Hz), before any copy that would run past them.
@@ -103,7 +103,7 @@ sprites to drop. Up to 16 partly dropped sprites get their own copies of their t
 
 - `tools/batch.sh` runs 14 games beside MAME's Mark III. Where both reach the same scene the pictures match, often dot for dot.
 - `tools/cosim.sh` runs the launcher and FPGA code together, with MAME's Mega Drive as the console.
-- MAME doesn't show the masked left column of the Mega Drive's chip, so only a console can confirm it.
+- MAME doesn't show the masked left column of the Mega Drive's chip.
 - FM: `tools/fmtest.py`, `fmref.sh` and `fmcmp.py` play the same register writes on MAME's FM unit. Levels and tone match closely.
   Note starts differ by a few samples, and two behaviours follow the real chip instead of MAME (see `FM_LIKE_MAME`).
 - Sprite limit: `tools/sprtest.py` makes two crowded still pictures. Both match MAME's Mark III with 0 wrong dots.

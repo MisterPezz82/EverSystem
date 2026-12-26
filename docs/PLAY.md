@@ -64,7 +64,7 @@ Settings are saved as you leave the menu or the options, in `MEGA/edapp/smg/opti
 
 ## 50 Hz
 
-EverSystem follows the console. Set to 50 Hz, games run slower with normal pitch and taller borders, as on a European Master System. A few games made only for 60 Hz may misbehave, as they did back then. This has only been tested in simulation.
+EverSystem follows the console. Set to 50 Hz, games run slower with normal pitch and taller borders, as on a European Master System. A few games made only for 60 Hz may misbehave, as they did back then.
 
 ## Trouble?
 

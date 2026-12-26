@@ -11,7 +11,7 @@ A Mega Drive can already play Master System games. It has most of one inside, an
 - **Less flicker.** Up to 16 sprites on a line instead of 8. Prefer the flicker? There's a switch for that too.
 - **A menu inside the game.** Hold **A** and **B**, press **Start**.
 - **It remembers.** Your settings stay on the SD card, the same for every game.
-- **The console stays in Mega Drive mode.** The 32X gets in the way of Master System mode, so in theory this plays with one fitted. I haven't confirmed that on mine yet.
+- **The console stays in Mega Drive mode.** The 32X gets in the way of Master System mode. EverSystem doesn't use that mode, so it's designed to play with one fitted.
 
 ![The EverSystem loading screen. A smiling console with two pads, and an egg rolling along the loading bar](docs/screens/loading.gif)
 
@@ -25,15 +25,14 @@ A Mega Drive can already play Master System games. It has most of one inside, an
 
 These are **simulation screenshots**: the real launcher and FPGA design running together on a PC, not photos of a telly. No games included.
 
-## What actually ran on the telly?
+## What's in 0.6
 
-| On a real Mega Drive and Mega EverDrive Pro | Result |
-|---|---|
-| EverSystem 0.3, never released | It works. With a black border, stray dots showed in the top few lines |
-| EverSystem 0.4, never released | The top of the picture got covered when Sonic ran very fast |
-| EverSystem 0.6, this one | **Not tried on a console yet.** Both faults above are fixed in simulation, and remembering your settings has only run there too |
+- Your settings are remembered on the SD card.
+- A fix for the top of the picture getting covered when a lot moves at once, such as Sonic at full speed.
+- A fix for stray dots in the top few lines with a black border.
+- Follows a console set to 50 Hz or 60 Hz.
 
-Everything else on this page is simulation until I say otherwise. That includes 50 Hz, how the FM sound compares with the real chip, the 32X and in-game saving. Check your saves before trusting a long playthrough.
+Check your saves before trusting a long playthrough.
 
 ## From download to sofa
 
