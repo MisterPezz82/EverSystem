@@ -1,17 +1,18 @@
 # EverSystem 0.6
 
-**Play Master System games from the Mega EverDrive Pro menu on your Mega Drive or Genesis, with FM sound, a speed boost and a menu inside the game.** Copy your own games onto the SD card, let a small script rename them, and open one from the menu. No BIOS needed.
+**Play Master System games from the Mega EverDrive Pro menu on your Mega Drive or Genesis, with a speed boost, less flicker and a menu inside the game.** Copy your own games onto the SD card, let a small script rename them, and open one from the menu. No BIOS needed.
 
 **[Download EverSystem 0.6 for SD card](https://github.com/MisterPezz82/EverSystem/releases/download/v0.6/EverSystem-0.6.zip)** · [Setup & controls](docs/PLAY.md) · [Build guide](docs/BUILD.md) · [Credits](CREDITS.md)
 
 A Mega Drive can already play Master System games. It has most of one inside, and the EverDrive knows how to switch it on. So the fair question is why anyone would build another one in the cartridge. Here's the excuse:
 
-- **FM sound.** The Japanese Master System had an extra sound chip, and a good few games have a second soundtrack for it. A Mega Drive hasn't got that chip. EverSystem brings its own.
 - **Speed Boost.** Runs the game's processor one and a half times as fast, for games that slow down when it all kicks off.
 - **Less flicker.** Up to 16 sprites on a line instead of 8. Prefer the flicker? There's a switch for that too.
 - **A menu inside the game.** Hold **A** and **B**, press **Start**.
 - **It remembers.** Your settings stay on the SD card, the same for every game.
 - **The console stays in Mega Drive mode.** The 32X gets in the way of Master System mode. EverSystem doesn't use that mode, so it's designed to play with one fitted.
+
+**FM sound is still here.** The EverDrive Pro's own Master System mode already plays the Japanese FM soundtracks, and EverSystem keeps that. You can switch it on or off in the menu.
 
 ![The EverSystem loading screen. A smiling console with two pads, and an egg rolling along the loading bar](docs/screens/loading.gif)
 
