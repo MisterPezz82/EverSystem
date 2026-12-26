@@ -1,0 +1,28 @@
+EverSystem 0.6
+Master System games on a Mega Drive or Genesis, for the Mega EverDrive Pro.
+https://github.com/MisterPezz82/EverSystem
+
+INSTALL
+1. Back up your SD card, especially MEGA/gamedata.
+2. Merge the MEGA folder into the root of the card. Keep what is already there.
+   You should have MEGA/edapp/smg with app.md, config.txt and mapper.rbf in it.
+   Upgrading? Replace app.md and mapper.rbf together.
+3. Put your own unzipped games in a normal folder outside MEGA.
+4. Drag that folder onto "Rename sms to smg.bat". It searches every subfolder,
+   tells you how many it found and asks before changing anything.
+5. Open a game from the EverDrive menu, not app.md. Needs OS 4.08 or later.
+
+CONTROLS
+B or A is button 1, C is button 2, Start is Pause.
+While a game loads: B switches Speed Boost, C opens more options.
+In a game: hold A and B, then press Start, for the menu.
+Settings are remembered for all games in MEGA/edapp/smg/options.dat.
+
+TROUBLE?
+Solid red: app.md and mapper.rbf don't match. Copy both again.
+Solid magenta: the cartridge didn't answer. Copy the smg folder again.
+Garbled graphics in one game: press C while it loads and try another size.
+Check your saves before trusting a long game.
+
+Unofficial, AI-assisted hobby project by Pezz 82. No games included.
+Credits and licences are in NOTICES.txt.
