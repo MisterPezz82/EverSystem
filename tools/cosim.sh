@@ -1,6 +1,6 @@
 # cosim.sh tag game frames every from script : launcher and FPGA code together
 set -e
-src=$PWD; b=$HOME/eversys07; d=$b/co-$1;
+src=$PWD; b=$HOME/eversys08; d=$b/co-$1;
 if [ "$1" = build ]; then cp -r rtl sim $b/; cd $b; sed 's/T80s #(\.[^;]*)) cpu(/T80s cpu(/' rtl/sms_machine.sv >sms_machine.sv; cp rtl/top.sv top_sim.sv; cp rtl/fm_tables.svh .
  sed -i 's/if (button\[2:1\]==2.b01) hold_reset<=0;/if (hold_reset==0) hold_reset<=2000;/' top_sim.sv
  nice verilator -cc -O3 --x-assign fast --noassert -CFLAGS "-O3 -march=native" -DEVERBOY_SE -DEVERBOY_STARTUP_RESET -DEVERBOY_BROWSER -Wno-fatal -Wno-lint -Wno-style --top-module board sim/board.sv top_sim.sv sms_machine.sv rtl/legacy.sv rtl/sms_vdp.sv rtl/fm_sound.sv rtl/sms_sync.sv rtl/gg_rom.sv rtl/gg_mapper.sv rtl/everboy_audio.sv rtl/file_link.sv rtl/core/jt89*.v T80s.v --exe $b/sim/cosim.cpp --Mdir objco --build -j 4 >vco.log 2>&1 || { grep -m9 -A3 -i error vco.log; exit 1; }; echo built; exit; fi

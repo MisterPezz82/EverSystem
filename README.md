@@ -1,8 +1,8 @@
-# EverSystem 0.7
+# EverSystem 0.8
 
 **Play Master System and SG-1000 games from the Mega EverDrive Pro menu on your Mega Drive or Genesis, with a speed boost, less flicker and a menu inside the game.** Use the rename script for Master System games and the included converter for SG-1000 games. No BIOS needed.
 
-**[Download EverSystem 0.7 for SD card](https://github.com/MisterPezz82/EverSystem/releases/download/v0.7/EverSystem-0.7.zip)** · [Setup & controls](docs/PLAY.md) · [Build guide](docs/BUILD.md) · [Credits](CREDITS.md)
+**[Download EverSystem 0.8 for SD card](https://github.com/MisterPezz82/EverSystem/releases/download/v0.8/EverSystem-0.8.zip)** · [Setup & controls](docs/PLAY.md) · [Build guide](docs/BUILD.md) · [Credits](CREDITS.md)
 
 A Mega Drive can already play Master System games. It has most of one inside, and the EverDrive knows how to switch it on. So the fair question is why anyone would build another one in the cartridge. Here's the excuse:
 
@@ -26,20 +26,24 @@ A Mega Drive can already play Master System games. It has most of one inside, an
 
 These are **simulation screenshots**: the real launcher and FPGA design running together on a PC, not photos of a telly. No games included.
 
-## What's new in 0.7
+## What's new in 0.8 - SG-1000 improvements
 
-**Tested and working on PAL and NTSC hardware.** The loading screen shows the video standard detected from the Mega Drive. The Japan/Export game setting remains separate.
+Monaco GP's road now holds together through bends that broke up in 0.7. The two hardware captures below show separate runs. The right side uses the 0.8 development build shipped here.
 
-- EverSystem now supports standard SG-1000 cartridges up to 48 KiB. Use [the SG-1000 instructions](docs/PLAY.md#sg-1000) to prepare a copy of each game.
-- The FPGA supports the four legacy TMS9918A display modes and legacy sprites, including magnification and the four-sprites-per-line limit. This also helps Master System games such as F-16 Fighting Falcon.
-- SG-1000 compatibility is still experimental. The colours approximate the original palette, and large screen changes can take several refreshes.
+![Monaco GP on hardware. A broken road edge in 0.7 and a continuous bend in 0.8](docs/screens/monaco-gp.png)
+
+- Graphics I and II now reuse tile patterns so scrolling needs fewer transfers.
+- Sprite graphics get priority over background patterns. C-SO! has been tested in simulation and still needs a hardware check.
+- Seven colours are closer to the SG-1000 reference palette.
+
+Upgrade both `app.md` and `mapper.rbf` together. Keep your existing `.smg` games and `options.dat`. See the [SG-1000 setup guide](docs/PLAY.md#sg-1000) for new games. Standard linear cartridges up to 48 KiB are supported. Large screen changes can still take several refreshes.
 
 Check your saves before trusting a long playthrough.
 
 ## From download to sofa
 
 1. Back up your SD card, especially `MEGA/gamedata`.
-2. Extract **EverSystem-0.7.zip**. Merge its `MEGA` folder into the root of the SD card and keep what's already there. You should end up with `MEGA/edapp/smg/app.md`, `mapper.rbf` and `config.txt` side by side.
+2. Extract **EverSystem-0.8.zip**. Merge its `MEGA` folder into the root of the SD card and keep what's already there. You should end up with `MEGA/edapp/smg/app.md`, `mapper.rbf` and `config.txt` side by side.
 3. For Master System, copy unzipped `.sms` games to a normal games folder. Drag that folder onto **Rename sms to smg.bat**. It goes through every subfolder, tells you how many it found and asks before touching anything.
 4. For SG-1000, run `python sg.py "game.sg"` in the extracted folder and copy the new `.smg` file to the card. Keep these separate from the SMS rename scripts.
 5. Open the **game** in the EverDrive menu, not `app.md`. **B** is button 1, **C** is button 2, **Start** is Pause.

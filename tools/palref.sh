@@ -2,7 +2,7 @@
 # Independent PAL SMS, with the user's BIOS v1.3.
 set -eu
 src=$PWD
-d=$HOME/eversys07/ref/$1
+d=$HOME/eversys08/ref/$1
 mkdir "$d"; cd "$d"
 export SCRIPT="$2" SHOTS=every/50 LAST=2200
 export SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy

@@ -42,7 +42,7 @@ module sms_vdp(input clk,reset,ce_pix,
     wire [11:0] legacy_addr;
     wire [15:0] legacy_q;
     wire legacy_busy;
-    legacy tms(.clk(clk),.reset(reset),.begin_frame(line_end && y==193),
+    legacy tms(.clk(clk),.reset(reset),.begin_frame(line_end && y==212),
         .enable(!r0[2]),.r0(r0),.r1(r1),.r2(r2),.r3(r3),.r4(r4),.r5(r5),.r6(r6),.r7(r7),
         .address(legacy_addr),.data(srow),.a({bank[15],a}),.ack(ack),.index(index),.q(legacy_q),.busy(legacy_busy));
     genvar g;

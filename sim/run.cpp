@@ -33,8 +33,8 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); Vtbs t; t.pal50=getenv("PA
   u16 sat[256]={};
   bool legacy=!(r0&4);
   if(legacy){
-    static const u16 colors[]={0,0,0x2c2,0x6e6,0xe44,0xe66,0x44c,0xec4,
-        0x46e,0x68e,0x4cc,0x8cc,0x282,0xc4c,0xccc,0xeee};
+    static const u16 colors[]={0,0,0x2c2,0x6c4,0xe44,0xe66,0x44c,0xee2,
+        0x44e,0x66e,0x4cc,0x6cc,0x2a2,0xa4c,0xccc,0xeee};
     for(int i=0;i<16;i++) pal[i]=colors[i];
     pal[35]=colors[vs&15];vs=0;r0=0;
     for(int i=0;i<128;i++)sat[i]=rd(0x1a000+i*2);
@@ -42,10 +42,13 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); Vtbs t; t.pal50=getenv("PA
       vram[0x6000+i]=rd(0x1c000+i*2);
       vram[0x7000+i]=rd(0x1c800+i*2);
     }
-    for(int j=0;j<8;j++){
-      unsigned dirty=rd(0x1b000+2*j);
+    const int layout=rd(0x1b010); const bool shared=layout&1;
+    if(shared){bytes+=1536;blocks++;}
+    for(int j=0;j<(layout==1?4:8);j++){
+      int b=(j+6)&7;
+      unsigned dirty=rd(0x1b000+2*b);
       for(int i=0;i<16;i++) if(dirty&(1u<<i)){
-        int k=j*16+i;
+        int k=b*16+i;
         int src=k<96?k*256:0x6000+(k-96)*512;
         int dst=src+((k>=64&&k<96)?0x6000:0);
         int shape=t.f_r1&3, words=k<96?128:shape==3?256:shape?64:16;
@@ -66,11 +69,11 @@ int main(int c,char**v){ Verilated::commandArgs(c,v); Vtbs t; t.pal50=getenv("PA
    std::string bad; int nbad=0; for(int T=0;T<512;T++){bool same=true;for(int i=0;i<16&&same;i++)same=vram[T*16+i]==rd(T*32+i*2); if(!same){nbad++;bool used=false;for(int i=0;i<(tall?1024:896);i++)used|=(vram[0x6000+i]&0x7ff)==T; if(used)bad+=" "+std::to_string(T);}}
    if(!bad.empty()) printf("frame %d: %d tiles differ, of which on screen:%s\n",f,nbad,bad.c_str()); }
   }
-  if(bytes>worst)worst=bytes; if(bytes+blocks*51>(tall?5500:10900)+(t.pal50?8000:0))over++;
+  if(bytes>worst)worst=bytes; if(bytes+blocks*51>(legacy?((t.pal50?98:48)*166-512):(tall?5500:10900)+(t.pal50?8000:0)))over++;
   // the rest of the game's picture goes by, then the console draws with what was recorded
   while(t.y!=H) {tick();} for(int i=0;i<H;i++) hsb[i]=legacy?0:rd(0x7000+i*4); int ev=legacy?0:t.events; if(ev>evmax)evmax=ev; std::vector<u16> e0(ev),e1(ev); for(int i=0;i<ev;i++){e0[i]=rd(0x7400+i*4);e1[i]=rd(0x7402+i*4);}
   if(!legacy && t.overflow) ++errors;
-  fprintf(col,"%d %02x %02x ",f,r0,t.f_r1);
+  fprintf(col,"%d %02x %02x ",f,t.f_r0,t.f_r1);
   for(int k=0;k<35;k++)fprintf(col,"%03x",pal[k<32?k:k+1]);
   for(int k=0;k<ev;k++)fprintf(col," %04x:%03x",e0[k],e1[k]); fputc('\n',col);
   n=f; pad=0; for(auto&s:sc)if(n>=s.f&&n<s.f+s.l)pad|=s.k; t.pad=pad;

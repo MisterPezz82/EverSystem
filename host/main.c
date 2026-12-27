@@ -185,7 +185,7 @@ SMALL static void setup(void) {
         kind=3; size=1;
     }
     vblank(); fade(0); draw(0); draw_boost();
-    text(GREY,28,1,"0.7"); text(GREY,1,1,standard()?"PAL 50 HZ":"NTSC 60 HZ"); { const char *t=sizes[size]; text(GREY,kind?6:10,21,t); text(GREY,kind?15:19,21,kinds[kind]); }
+    text(GREY,28,1,"0.8"); text(GREY,1,1,standard()?"PAL 50 HZ":"NTSC 60 HZ"); { const char *t=sizes[size]; text(GREY,kind?6:10,21,t); text(GREY,kind?15:19,21,kinds[kind]); }
     text(GOLD,8,23,"C"); text(GREY,10,23,"MORE OPTIONS"); text(GOLD,2,25,"A+B+START"); text(GREY,12,25,"IN A GAME FOR MENU");
     egg(0,0);
     vblank(); VREG=0x9200; VREG=0x8144;
@@ -405,31 +405,42 @@ static void legacy_copy(u16 words,u16 from,u16 dest) {
     struct dma d;
     make(&d,words,0x10000UL+from,vram(dest)); go(&d);
 }
-SMALL static void legacy_frame(u16 flags,u16 back) {
-    static const u16 fixed[16]={0,0,0x2c2,0x6e6,0xe44,0xe66,0x44c,0xec4,
-        0x46e,0x68e,0x4cc,0x8cc,0x282,0xc4c,0xccc,0xeee};
-    static u16 resume;
-    VREG=0x8004; VREG=0x9202; VREG=0x8b00;
-    CTRL=0x40000010; DATA=496; DATA=496;
-    CTRL=vram(0xf400); DATA=0; DATA=0;
-    if(!legacy_active) {
-        legacy_active=1; resume=0; CART(25)=128;
-        legacy_copy(1024,0xc000,0xc000); legacy_copy(1024,0xc800,0xe000);
-    }
-    legacy_copy(128,0xa000,0xf800);
-    /* Initialise the plane maps with the display off. The first frame
-       may exceed the hidden interval, so keep it blank until tiles arrive. */
-    while(deep()<(pal?258:233)) {}
+SMALL static void legacy_palette(const u16 *fixed,u16 back) {
     CTRL=0xc0000000;
     for(u16 i=0;i<16;i++) DATA=fixed[i];
     CTRL=0xc0460000; DATA=fixed[back&15];
     VREG=0x8700|(black?0:(back&15));
-    u16 deadline=pal?305:255;
-    for(u16 j=0;j<8;j++) {
-        u16 block=resume, mask=REG(WIN+0x1b000UL+2*block);
+}
+SMALL static void legacy_frame(u16 flags,u16 back) {
+    static const u16 fixed[16]={0,0,0x2c2,0x6c4,0xe44,0xe66,0x44c,0xee2,
+        0x44e,0x66e,0x4cc,0x6cc,0x2a2,0xa4c,0xccc,0xeee};
+    /* Graphics I reuses 256 tiles. Other modes have a cell per tile. */
+    static u16 resume;
+    u16 layout=REG(WIN+0x1b010UL)&3, shared=layout&1;
+    u16 entering=legacy_active!=1+layout;
+    VREG=0x8004; VREG=0x9202; VREG=0x8b00;
+    CTRL=0x40000010; DATA=496; DATA=496;
+    CTRL=vram(0xf400); DATA=0; DATA=0;
+    if(entering) {
+        legacy_active=1+layout; resume=0; CART(25)=128;
+        legacy_copy(1024,0xc800,0xe000);
+        if(!shared) legacy_copy(1024,0xc000,0xc000);
+    }
+    legacy_copy(128,0xa000,0xf800);
+    if(shared) legacy_copy(768,0xc000,0xc000);
+    /* Update sprites before background patterns. Keep the current palette
+       window, but spend the early blank lines on uploads as well. */
+    u16 deadline=pal?305:255, target=pal?258:233, painted=0;
+    u16 groups=layout==1?2:6;
+    for(u16 j=0;j<groups+2;j++) {
+        u16 block=j<2?6+j:resume;
+        u16 mask=REG(WIN+0x1b000UL+2*block);
         for(u16 i=0;mask;i++,mask>>=1) if(mask&1) {
-            if(deep()>=deadline) goto done;
-            u16 k=block*16+i;
+            u16 k=block*16+i,now=deep();
+            if(now>=deadline) goto finish;
+            if(!painted && now>=target) {
+                legacy_palette(fixed,back); painted=1;
+            }
             if(k<96) {
                 u16 addr=k<<8;
                 legacy_copy(128,addr,k<64?addr:addr+0x6000);
@@ -439,9 +450,13 @@ SMALL static void legacy_frame(u16 flags,u16 back) {
             }
             CART(25)=k;
         }
-        resume=(block+1)&7;
+        if(j>=2) resume=(block+1==groups)?0:block+1;
     }
-done:
+finish:
+    if(!painted) {
+        while(deep()<target) {}
+        legacy_palette(fixed,back);
+    }
     if(pal) while(deep()<300) {}
     u16 y; do y=line(); while(y>=200 && y!=255);
     at_change(flags&0x40?0x8154:0x8114);
@@ -549,7 +564,7 @@ static void play(void) {
     }
 }
 void main(void) {
-    if(CART(0)!=0x534d || CART(1)!=5) fail(0x00e);     /* red: wrong mapper */
+    if(CART(0)!=0x534d || CART(1)!=6) fail(0x00e);     /* red: wrong mapper */
     VREG=0x8104;
     REG8(0xa1000b)=0x40;
     setup();

@@ -4,12 +4,12 @@
 set -eu
 src=$PWD
 tag=sg-$(date +%s)-$$
-mkdir -p "$HOME/eversys07/ref/$tag"
+mkdir -p "$HOME/eversys08/ref/$tag"
 export SCRIPT='100+8:1,150+8:1,210+8:1,260+8:2,290+75:R,320+10:1,380+110:L,420+12:1'
 export LAST=550 SHOTS=every/50 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy
 for game in "$@"; do
   [[ "$game" =~ ^[A-Za-z0-9_-]+$ ]] || exit 2
-  dest=$HOME/eversys07/ref/$tag/$game
+  dest=$HOME/eversys08/ref/$tag/$game
   mkdir "$dest"
   if [ -e "private/roms/$game.sms" ]; then
     python3 tools/sg.py "private/roms/$game.sg" "$dest/check.smg"

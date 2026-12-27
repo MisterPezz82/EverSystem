@@ -29,10 +29,10 @@ The simulation scripts need Verilator, GHDL and MAME, and your own games in `pri
 
 | | |
 |---|---|
-| Logic elements | 13,825 of 15,408 (90%) |
+| Logic elements | 13,953 of 15,408 (91%) |
 | M9K memory blocks | 56 of 56 |
-| Worst setup slack | 4.007 ns |
-| Worst hold slack | 0.143 ns |
+| Worst setup slack | 3.825 ns |
+| Worst hold slack | 0.157 ns |
 | Tool | Quartus II 13.1 |
 
 The external pins have no timing constraints, so those figures cover the inside of the chip only.
@@ -100,6 +100,8 @@ The console's chip shows 16 sprites a line. For the original's 8, the FPGA works
 sprites to drop. Up to 16 partly dropped sprites get their own copies of their tiles; any past that stay whole.
 
 ## Legacy video and tests
+
+For Graphics I and II, the launcher now transfers a 768-word name table and reuses pattern tiles. The FPGA maps each Graphics II bank separately. To repeat the scrolling tests, build the core and co-simulation, supply marked Monaco.sms and CSO.sms fixtures under private/roms, and run `bash tools/road08.sh`.
 
 `rtl/legacy.sv` reads the TMS9918A tables during vertical blank and caches patterns and colours. A changed group stays queued until the launcher copies it. The display can take several frames to catch up after a large update.
 

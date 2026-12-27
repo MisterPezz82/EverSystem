@@ -175,7 +175,7 @@ module top(
     reg [15:0] response;
     always @* case(idx)
         0:response=16'h534d;                   // "SM"
-        1:response=16'h0005;                   // must match the launcher
+        1:response=16'h0006;                   // must match the launcher
         2:response={15'd0,run};
         3:response=pad;
         4:response={4'd0,cart};

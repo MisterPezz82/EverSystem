@@ -1,6 +1,6 @@
-# Builds the core simulation in WSL (HOME/eversys07)
+# Builds the core simulation in WSL (HOME/eversys08)
 set -eu
-src=$PWD; b=$HOME/eversys07; mkdir -p $b; cp -r rtl sim $b/; cd $b
+src=$PWD; b=$HOME/eversys08; mkdir -p $b; cp -r rtl sim $b/; cd $b
 if [ ! -s T80s.v ]; then
 cp rtl/core/*.vhd .; python3 - <<'P'
 s=open('T80.vhd').read()

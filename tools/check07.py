@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys, re, csv
 tag=sys.argv[1]
-root=Path.home()/'eversys07'
+root=Path.home()/'eversys08'
 jobs={f'{hz}-{g}-app':n for hz in (50,60) for g,n in
       [('sonic',510),('sonic2',510),('dime',420),('sgborder',230),('f16',250)]}
 jobs.update({'50-sonic2r-slow':470,'50-sonic2-diagnostic':280})

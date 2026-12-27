@@ -16,7 +16,12 @@ module legacy(input clk,reset,begin_frame,enable,
  wire [7:0] byte_in=data[{lane,3'b000}+:8];
  wire [4:0] cy=row[12:8],cx=row[7:3];
  wire [2:0] py=row[2:0];
- wire sprite=cy>=24;
+ wire sprite=cy>=24 && cy<28;
+ // Graphics I has 256 patterns and one shared colour byte per eight.
+ // Reuse otherwise idle pattern rows for the 768-entry MD name map.
+ wire shared=!textmode && !multi;
+ wire map_row=cy>=28;
+ wire [13:0] map_addr={b2[3:0],row[9:0]};
  wire [4:0] number=row[9:5];
  wire [4:0] pos=row[4:0];
  wire [4:0] tx=cx-1'b1;
@@ -37,7 +42,7 @@ module legacy(input clk,reset,begin_frame,enable,
  reg [13:0] fetch;
  always @* begin
    case(step)
-    0:fetch=sprite?{b5[6:0],number,2'b00}:na;
+    0:fetch=map_row?map_addr:sprite?{b5[6:0],number,2'b00}:na;
     2:fetch=sprite?sa:pa;
     4:fetch=textmode?na+1'b1:ca;
     default:fetch={b4[2:0],name1,py};
@@ -47,7 +52,7 @@ module legacy(input clk,reset,begin_frame,enable,
  reg [127:0] dirty;
  wire [6:0] group_id=sprite?{2'b11,number}:row[12:6];
  reg [15:0] cache[0:8191]; reg [15:0] prev,pix;
- wire [15:0] content=sprite?{pattern,attr[27:24],4'd0}:
+ wire [15:0] content=map_row?{5'd0,g2 && row[9],1'b0,g2 && (row[8] || row[9]),name0}:sprite?{pattern,attr[27:24],4'd0}:
     textmode?{cx==0 || cx==31?8'd0:strung,b7}:multi?{8'hf0,pattern}:{pattern,colour};
  wire store=busy && step==7;
  // The sprite tile order on MD is column first. Stretch each axis
@@ -72,7 +77,7 @@ module legacy(input clk,reset,begin_frame,enable,
     else if(store && sprite && in_sprite && !clip) count[line_no]<=seen+1'b1;
     if(store && sprite) clipped[row[9:0]]<=clip;
  end
- wire [12:0] read_at=a<15'h3000 ?a[14:2]:{3'b110,obj_no,sx[3],sy[3:0]};
+ wire [12:0] read_at=shared && a[15:14]==3?{3'b111,a[10:1]}:a<15'h3000 ?a[14:2]:{3'b110,obj_no,sx[3],sy[3:0]};
  always @(posedge clk) begin
     if(store) cache[row]<=content;
     prev<=cache[row];
@@ -93,8 +98,10 @@ module legacy(input clk,reset,begin_frame,enable,
       if(a[14]) begin
         // C000 and C800 hold the fixed MD plane maps.
         if(a[11] || a[10:1]>=768) q=16'h4202;
+        else if(shared) q=pix;
         else q=a[10:1]+(a[10]?16'h0300:16'd0);
-      end else if(a[12]) q=dirty[{a[3:1],4'b0}+:16];
+      end else if(a[12] && a[4]) q={14'd0,g2,shared};
+      else if(a[12]) q=dirty[{a[3:1],4'b0}+:16];
       else case(a[2:1])
        0:q=object_q[27:24]==0?0:{6'd0,ypos};
        1:q={4'd0,dim,dim,3'd0,a[7:3]+5'd1};
@@ -113,25 +120,26 @@ module legacy(input clk,reset,begin_frame,enable,
      textmode<=r1[4]; multi<=r1[3];g2<=r0[1];
      large_sp<=r1[1];zoom<=r1[0];
      b2<=r2;b3<=r3;b4<=r4;b5<=r5;b6<=r6;b7<=r7;
-     if(!valid || large_sp!=r1[1] || zoom!=r1[0]) dirty<={128{1'b1}};
+     if(!valid || textmode!=r1[4] || multi!=r1[3] || g2!=r0[1] || large_sp!=r1[1] || zoom!=r1[0]) dirty<={128{1'b1}};
    end else if(busy) begin
      step<=step+1'b1;
      if(!step[0]) lane<=fetch[1:0];
      case(step)
       1:begin
-        name0<=byte_in;
-        if(sprite) begin
+        name0<=shared && !sprite && !map_row?row[10:3]:byte_in;
+        if(sprite && pos==0) begin
           attr<=data;
           if(data[7:0]==8'hd0) ended<=1;
-          if(pos==0) sat[number]<=ended || textmode || data[7:0]==8'hd0 ?32'd0:data;
+          sat[number]<=ended || textmode || data[7:0]==8'hd0 ?32'd0:data;
         end
       end
       3:pattern<=byte_in;
       5:begin colour<=byte_in;name1<=byte_in;end
       7:begin
-        if(prev!=content || (sprite && was_clipped!=clip)) dirty[group_id]<=1;
+        if(!map_row && (prev!=content || (sprite && was_clipped!=clip))) dirty[group_id]<=1;
         step<=0;row<=row+1'b1;
-        if(row==7167) busy<=0;
+        if(shared && !g2 && row==2047) row<=6144;
+        if(row==7935 || (!shared && row==7167)) busy<=0;
       end
       default:;
      endcase
