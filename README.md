@@ -1,8 +1,8 @@
-# EverSystem 0.6
+# EverSystem 0.7
 
-**Play Master System games from the Mega EverDrive Pro menu on your Mega Drive or Genesis, with a speed boost, less flicker and a menu inside the game.** Copy your own games onto the SD card, let a small script rename them, and open one from the menu. No BIOS needed.
+**Play Master System and SG-1000 games from the Mega EverDrive Pro menu on your Mega Drive or Genesis, with a speed boost, less flicker and a menu inside the game.** Use the rename script for Master System games and the included converter for SG-1000 games. No BIOS needed.
 
-**[Download EverSystem 0.6 for SD card](https://github.com/MisterPezz82/EverSystem/releases/download/v0.6/EverSystem-0.6.zip)** · [Setup & controls](docs/PLAY.md) · [Build guide](docs/BUILD.md) · [Credits](CREDITS.md)
+**[Download EverSystem 0.7 for SD card](https://github.com/MisterPezz82/EverSystem/releases/download/v0.7/EverSystem-0.7.zip)** · [Setup & controls](docs/PLAY.md) · [Build guide](docs/BUILD.md) · [Credits](CREDITS.md)
 
 A Mega Drive can already play Master System games. It has most of one inside, and the EverDrive knows how to switch it on. So the fair question is why anyone would build another one in the cartridge. Here's the excuse:
 
@@ -26,37 +26,39 @@ A Mega Drive can already play Master System games. It has most of one inside, an
 
 These are **simulation screenshots**: the real launcher and FPGA design running together on a PC, not photos of a telly. No games included.
 
-## What's in 0.6
+## What's new in 0.7
 
-- Your settings are remembered on the SD card.
-- A fix for the top of the picture getting covered when a lot moves at once, such as Sonic at full speed.
-- A fix for stray dots in the top few lines with a black border.
-- Follows a console set to 50 Hz or 60 Hz.
+**Tested and working on PAL and NTSC hardware.** The loading screen shows the video standard detected from the Mega Drive. The Japan/Export game setting remains separate.
+
+- EverSystem now supports standard SG-1000 cartridges up to 48 KiB. Use [the SG-1000 instructions](docs/PLAY.md#sg-1000) to prepare a copy of each game.
+- The FPGA supports the four legacy TMS9918A display modes and legacy sprites, including magnification and the four-sprites-per-line limit. This also helps Master System games such as F-16 Fighting Falcon.
+- SG-1000 compatibility is still experimental. The colours approximate the original palette, and large screen changes can take several refreshes.
 
 Check your saves before trusting a long playthrough.
 
 ## From download to sofa
 
 1. Back up your SD card, especially `MEGA/gamedata`.
-2. Extract **EverSystem-0.6.zip**. Merge its `MEGA` folder into the root of the SD card and keep what's already there. You should end up with `MEGA/edapp/smg/app.md`, `mapper.rbf` and `config.txt` side by side.
-3. Copy unzipped `.sms` games to a normal games folder. Drag that folder onto **Rename sms to smg.bat**. It goes through every subfolder, tells you how many it found and asks before touching anything.
-4. Open the **game** in the EverDrive menu, not `app.md`. **B** is button 1, **C** is button 2, **Start** is Pause.
+2. Extract **EverSystem-0.7.zip**. Merge its `MEGA` folder into the root of the SD card and keep what's already there. You should end up with `MEGA/edapp/smg/app.md`, `mapper.rbf` and `config.txt` side by side.
+3. For Master System, copy unzipped `.sms` games to a normal games folder. Drag that folder onto **Rename sms to smg.bat**. It goes through every subfolder, tells you how many it found and asks before touching anything.
+4. For SG-1000, run `python sg.py "game.sg"` in the extracted folder and copy the new `.smg` file to the card. Keep these separate from the SMS rename scripts.
+5. Open the **game** in the EverDrive menu, not `app.md`. **B** is button 1, **C** is button 2, **Start** is Pause.
 
 [The player's guide](docs/PLAY.md) has the menu, the options and what to do when it goes wrong.
 
 ## Why .smg?
 
-The EverDrive keeps `.sms` for its own Master System mode, so EverSystem answers to `.smg` instead. The file inside is exactly the same, and **Rename smg to sms.bat** puts every name back. [EverGear](https://github.com/MisterPezz82/EverGear) does the same trick with `.egg`.
+The EverDrive keeps `.sms` for its own Master System mode, so EverSystem answers to `.smg` instead. For Master System games the file inside is exactly the same, and **Rename smg to sms.bat** puts every name back. [EverGear](https://github.com/MisterPezz82/EverGear) does the same trick with `.egg`.
 
 ## Not in yet
 
-Light gun, paddle, 3-D glasses, double-size sprites (a few games), SG-1000 games, and older games that use the SG-1000's picture modes, such as F-16 Fighting Falcon.
+Light gun, paddle, 3-D glasses, full Master System Mode 4 sprite magnification, special SG-1000 expansion RAM and SC-3000 keyboard support.
 
 [Report a problem](https://github.com/MisterPezz82/EverSystem/issues) with the console model, region, 50 or 60 Hz, firmware, game name and what you did. Please leave ROMs, saves and personal paths out of reports.
 
 ## A word about the AI slop
 
-Yes, again. The code, FPGA logic, artwork, tests and this page were made with AI, Claude in this case, on top of parts from EverGear and EverBoy. I supplied the idea, the console and the complaints about dots. Please judge it by what it does on your telly, and have a look at the source.
+Yes, again. The code, FPGA logic, artwork, tests and this page were made with AI, Claude and Codex, on top of parts from EverGear and EverBoy. I supplied the idea, the console and the complaints about dots. Please judge it by what it does on your telly, and have a look at the source.
 
 **Daniel Wallner and the T80 contributors, Jose Tejada, Krikzz and the people who photographed the FM chip under a microscope** did the hard part long before I turned up. [Full credits](CREDITS.md).
 

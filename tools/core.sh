@@ -1,6 +1,6 @@
-# Builds the core simulation in WSL (HOME/eversys4)
+# Builds the core simulation in WSL (HOME/eversys07)
 set -eu
-src=$PWD; b=$HOME/eversys4; mkdir -p $b; cp -r rtl sim $b/; cd $b
+src=$PWD; b=$HOME/eversys07; mkdir -p $b; cp -r rtl sim $b/; cd $b
 if [ ! -s T80s.v ]; then
 cp rtl/core/*.vhd .; python3 - <<'P'
 s=open('T80.vhd').read()
@@ -15,5 +15,5 @@ sed 's/T80s #(\.[^;]*)) cpu(/T80s cpu(/' rtl/sms_machine.sv >sms_machine.sv
 cp rtl/fm_tables.svh .
 grep -n "output.*do_o\|output.*DO" T80s.v | head -2
 for q in ${KINDS:-quick full}; do D=; [ $q = quick ] && D=-DQUICK
-verilator -cc -O3 $D ${XD:-} --x-assign fast --noassert -CFLAGS "-O3 -march=native" -Wno-fatal -Wno-lint -Wno-style --top-module tbs sms_machine.sv rtl/gg_mapper.sv rtl/sms_vdp.sv rtl/fm_sound.sv rtl/core/jt89*.v T80s.v sim/tbs.sv --exe $b/sim/run.cpp --Mdir obj$q${SFX:-} --build -j 4 >v$q${SFX:-}.log 2>&1 || { grep -m12 -A3 -i "error" v$q${SFX:-}.log; exit 1; }; done
+verilator -cc -O3 $D ${XD:-} --x-assign fast --noassert -CFLAGS "-O3 -march=native" -Wno-fatal -Wno-lint -Wno-style --top-module tbs sms_machine.sv rtl/gg_mapper.sv rtl/legacy.sv rtl/sms_vdp.sv rtl/fm_sound.sv rtl/core/jt89*.v T80s.v sim/tbs.sv --exe $b/sim/run.cpp --Mdir obj$q${SFX:-} --build -j 4 >v$q${SFX:-}.log 2>&1 || { grep -m12 -A3 -i "error" v$q${SFX:-}.log; exit 1; }; done
 echo built

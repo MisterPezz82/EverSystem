@@ -1,12 +1,12 @@
-# Playing EverSystem 0.6
+# Playing EverSystem 0.7
 
-[Home](../README.md) · [Download the SD package](https://github.com/MisterPezz82/EverSystem/releases/download/v0.6/EverSystem-0.6.zip)
+[Home](../README.md) · [Download the SD package](https://github.com/MisterPezz82/EverSystem/releases/download/v0.7/EverSystem-0.7.zip)
 
 ## First run
 
 1. You need a Mega Drive or Genesis, a **Mega EverDrive Pro** and a controller. [Krikzz documents EDAPP support from OS 4.08](https://github.com/krikzz/mega-ed-pub/tree/master/edapp).
 2. Back up the card, especially `MEGA/gamedata`. Extract the ZIP and merge its `MEGA` folder into the root of the card. If your file manager wants to replace the whole folder, copy just `smg` into the existing `MEGA/edapp`. Leave `egg`, `gb`, `gbc` and any others alone.
-3. Put your own unzipped games in a normal folder outside `MEGA`, then rename them as below.
+3. Put your own unzipped games in a normal folder outside `MEGA`, then follow the instructions for the game system below.
 4. Eject safely, insert the card with the power off and open the game from the EverDrive menu. Open the game, not `app.md`.
 
 **Upgrading?** Replace `app.md` and `mapper.rbf` together. A wrong mix stops on a red screen.
@@ -19,6 +19,14 @@
 - It renames, it doesn't copy. If the new name already exists, that file is left alone and listed.
 
 On a Mac or Linux, any bulk renamer will do. Only the extension changes.
+
+## SG-1000
+
+Put a copy of your own uncompressed `.sg` file beside `sg.py` in the extracted ZIP folder. With Python 3 installed, open a terminal there and run `python sg.py "game.sg"`. On Windows you can also use `py sg.py "game.sg"`.
+
+Copy the resulting `.smg` file to a separate games folder on the card. The converter leaves your original alone, adds a cartridge marker to the new copy and refuses to overwrite existing files. The launcher should show **SG-1000**. Keep the original for use with other systems. The SMS rename scripts cannot undo this conversion.
+
+The converter accepts linear cartridges up to 48 KiB. Special cartridge hardware and keyboard software are outside the current scope. Master System games using older video modes still use the regular SMS rename procedure.
 
 ## Pad
 
@@ -75,4 +83,4 @@ EverSystem follows the console. Set to 50 Hz, games run slower with normal pitch
 
 ## Taking it off
 
-Delete `MEGA/edapp/smg` and run **Rename smg to sms.bat** on your games.
+Delete `MEGA/edapp/smg` and run **Rename smg to sms.bat** only on your Master System games. Keep the original SG-1000 files.

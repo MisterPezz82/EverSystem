@@ -344,6 +344,7 @@ set_global_assignment -name VERILOG_FILE ../rtl/core/jt89_vol.v
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/everboy_audio.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/top.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/file_link.sv
+set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/legacy.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/sms_vdp.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/sms_machine.sv
 set_global_assignment -name SYSTEMVERILOG_FILE ../rtl/sms_sync.sv

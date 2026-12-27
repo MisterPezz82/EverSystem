@@ -1,5 +1,5 @@
-EverSystem 0.6
-Master System games on a Mega Drive or Genesis, for the Mega EverDrive Pro.
+EverSystem 0.7
+Master System and SG-1000 games on a Mega Drive or Genesis, for the Mega EverDrive Pro.
 https://github.com/MisterPezz82/EverSystem
 
 INSTALL
@@ -8,9 +8,12 @@ INSTALL
    You should have MEGA/edapp/smg with app.md, config.txt and mapper.rbf in it.
    Upgrading? Replace app.md and mapper.rbf together.
 3. Put your own unzipped games in a normal folder outside MEGA.
-4. Drag that folder onto "Rename sms to smg.bat". It searches every subfolder,
+4. For Master System, drag that folder onto "Rename sms to smg.bat". It searches every subfolder,
    tells you how many it found and asks before changing anything.
-5. Open a game from the EverDrive menu, not app.md. Needs OS 4.08 or later.
+5. For SG-1000, put a .sg file beside sg.py. Run python sg.py "game.sg"
+   with Python 3. Copy the new .smg to a separate games folder on the card.
+   Keep the original. Supports standard linear games up to 48 KiB.
+6. Open a game from the EverDrive menu, not app.md. Needs OS 4.08 or later.
 
 CONTROLS
 B or A is button 1, C is button 2, Start is Pause.

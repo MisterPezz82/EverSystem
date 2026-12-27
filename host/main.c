@@ -49,6 +49,12 @@ static void at_line(u8 y,u16 v) { while(line()<y-1) {} at_next(y,v); }
 /* At 50 Hz the counter reads 0-255, 0-2, 202-255, so only 3-201 are sure to be in the picture. */
 static void vblank(void) { while(line()>=202 || line()<3){} while(line()<224){} }
 static u16 pal;                                        /* the console runs at 50 Hz: 313 lines instead of 262 */
+/* Use the running VDP, including on switched consoles. Region is separate.
+   Never block on the version register or a disagreement with its region bits. */
+static u16 standard(void) {
+    u16 a=VREG,b=VREG,c=VREG;
+    return (((a&b)|(a&c)|(b&c))&1)<<2;
+}
 static u16 began;                                      /* the console's line when the game began its line 0: 207 or 223 */
 /* The console's real line below its picture, 208-312, from the game's. The counter repeats itself there at 50 Hz. */
 static u16 deep(void) { u16 a=CART(5),b; while((b=CART(5))!=a) a=b; return a+began; }
@@ -76,7 +82,7 @@ static u8 key_a(void) { u8 a=~phase(0,0)&0x10; phase(0,0x40); return a; }
 #define GOLD 0x6000                                    /* palette line 3, the screen's own colours */
 static void text(u16 look,u16 x,u16 y,const char *s) { CTRL=vram(0xc000+(y*32+x)*2); while(*s) DATA=look|(FONT+(u8)*s++-32); }
 static void cell(u16 x,u16 y,u16 v) { CTRL=vram(0xc000+(y*32+x)*2); DATA=GOLD+ART+v; }
-static u16 size,kind,turbo,region;
+static u16 size,kind,turbo,region,legacy_active;
 static u16 limit,mute,edge,black,swap;                 /* the menu's: 8 sprites a line, FM off, left edge shown, black border, pads */
 /* What games are told about where the console was sold. Auto goes by the Mega Drive's version register. */
 static u16 japan(void) { return region?region==1:!(REG8(0xa10001)&0x80); }
@@ -145,7 +151,7 @@ static void frames(u16 n) { for(;n;n--) { vblank(); boost_button(); u8 k=poll(0)
 static void wink(const u16 *c) { for(u16 i=0;i<EYE_N;i++) cell(EYE_X+i,EYE_ROW,c[i]); }
 static void egg(u16 x,u16 n) { CTRL=vram(0xf800); DATA=128+BAR_ROW*8-15; DATA=0x0500; DATA=GOLD+ART+EGG_TILE+n*4; DATA=128+BAR_X*8-8+x; }
 static const char *const sizes[]={"32 KB  ","64 KB  ","128 KB ","256 KB ","512 KB ","1024 KB","2048 KB","4096 KB"};
-static const char *const kinds[]={"SEGA       ","CODEMASTERS","KOREAN     "};
+static const char *const kinds[]={"SEGA       ","CODEMASTERS","KOREAN     ","SG-1000    "};
 static const char *region_name(void) { return region?region==1?"JAPAN      ":"EXPORT     ":japan()?"AUTO JAPAN ":"AUTO EXPORT"; }
 SMALL static void show(void) { text(GREY,19,21,sizes[size]); text(GREY,19,22,kinds[kind]); text(GREY,19,23,region_name()); text(GREY,19,24,mute?"OFF":"ON "); }
 /* Draws the loading screen's map: all of it on plane A, or the logo and the stars at the sides on the menu's window. */
@@ -172,8 +178,14 @@ SMALL static void setup(void) {
     /* the window hides line 15 of a game, where the display is already on: border colour, in front of everything */
     CTRL=vram(0xd000); for(u16 i=0;i<1024;i++) DATA=0xc000|(PLAIN+2);
     size=detect_size(); kind=codemasters(); recall();
+    if(REG(ROM+0xfff0)==0x4556 && REG(ROM+0xfff2)==0x4552 &&
+       REG(ROM+0xfff4)==0x5359 && REG(ROM+0xfff6)==0x5354 &&
+       REG(ROM+0xfff8)==0x454d && REG(ROM+0xfffa)==0x2d53 &&
+       REG(ROM+0xfffc)==0x4731 && REG(ROM+0xfffe)==0x3030) {
+        kind=3; size=1;
+    }
     vblank(); fade(0); draw(0); draw_boost();
-    text(GREY,28,1,"0.6"); { const char *t=sizes[size]; text(GREY,kind?6:10,21,t); text(GREY,kind?15:19,21,kinds[kind]); }
+    text(GREY,28,1,"0.7"); text(GREY,1,1,standard()?"PAL 50 HZ":"NTSC 60 HZ"); { const char *t=sizes[size]; text(GREY,kind?6:10,21,t); text(GREY,kind?15:19,21,kinds[kind]); }
     text(GOLD,8,23,"C"); text(GREY,10,23,"MORE OPTIONS"); text(GOLD,2,25,"A+B+START"); text(GREY,12,25,"IN A GAME FOR MENU");
     egg(0,0);
     vblank(); VREG=0x9200; VREG=0x8144;
@@ -199,7 +211,7 @@ SMALL static void setup(void) {
             if(e&8) size=(size+1)&7;
             if(e&4) size=(size-1)&7;
             if(e&1) mute^=1;
-            if(e&2) kind=kind==2?0:kind+1;
+            if(e&2) kind=kind==3?0:kind+1;
             if(ae) region=region==2?0:region+1;
             if(e&15 || ae) show();
             if(e&0x80) break;
@@ -210,7 +222,7 @@ SMALL static void setup(void) {
     do vblank(); while(poll(0)|poll(6-4));
     CTRL=vram(0xf800); DATA=0; DATA=0; DATA=0; DATA=0;
 }
-static u16 mode(void) { return ((kind==2)<<11)|(japan()<<10)|(turbo<<9)|((kind==1)<<8)|((2u<<size)-1); }
+static u16 mode(void) { return ((kind>=2)<<11)|(japan()<<10)|(turbo<<9)|((kind&1)<<8)|((2u<<size)-1); }
 static void options(void) { CART(4)=mode(); CART(24)=(limit<<1)|!mute; }
 /* The console's side of a game starting: the FPGA counts on cleared tiles */
 SMALL static u16 prepare(void) {
@@ -219,6 +231,8 @@ SMALL static u16 prepare(void) {
     CTRL=0xc0420000; DATA=0; DATA=0; DATA=0;
     CTRL=vram(0); for(u16 i=0;i<0x1000;i++) DATAL=0;
     CTRL=vram(0xc000); for(u16 i=0;i<0x400;i++) DATAL=0;
+    CTRL=vram((PLAIN+3)*32); for(u16 i=0;i<16;i++) DATA=0;
+    legacy_active=0;
     return CART(4)==mode();
 }
 static void fail(u16 c) { VREG=0x8700; CTRL=0xc0000000; DATA=c; VREG=0x8104; for(;;){} }
@@ -250,6 +264,11 @@ SMALL static void item(u16 i,u16 on) {
 SMALL static u16 menu(u16 at) {
     u16 pick=ITEMS-1,restart=0; u8 old=0xff;
     CART(2)=3; CART(3)=0; VREG=0x8114;
+    if(legacy_active) {
+        CTRL=vram(ART*32);
+        for(u16 i=0;i<SPLASH_TILES*8;i++) DATAL=splash_tiles[i];
+        CART(25)=128;
+    }
     window(); draw(1); wtext(GOLD,3,26,"UP DOWN"); wtext(GREY,11,26,"CHOOSE"); wtext(GOLD,20,26,"B"); wtext(GREY,22,26,"CHANGE");
     for(u16 i=0;i<ITEMS;i++) item(i,i==pick);
     if(trouble) wtext(GREY,4,24,"NOT SAVED TO THE SD CARD");
@@ -288,7 +307,7 @@ SMALL static u16 menu(u16 at) {
 struct dma { u32 w[4]; };
 static struct dma sat,colours,line2,cut,scroll,runs[RUNS];
 static u16 run_n,run_at,run_words[RUNS],cost;            /* changed tiles still to send: how many, and the first. They go round */
-static void make(struct dma *d,u16 words,u16 from,u32 cmd) {
+static void make(struct dma *d,u16 words,u32 from,u32 cmd) {
     u32 s=(WIN+from)>>1;
     d->w[0]=((u32)(0x9400|(words>>8))<<16)|0x9300|(words&255);
     d->w[1]=((u32)(0x9500|(s&255))<<16)|0x9600|((s>>8)&255);
@@ -322,7 +341,27 @@ static u16 take(void) {
 static u16 coloured;
 /* Colours sent while any border shows leave dots in it, so they go in the lines a television hides: 232-250 at 60 Hz,
    256-274 at 50 Hz. The console's own counter goes back 6 lines in the middle of that, so the game's line is used. */
-static void send_colours(void) { go(&colours); go(&line2); if(black) { CTRL=0xc0460000; DATA=0; } coloured=1; }
+static u16 shadow[32];
+/* PAL has time for a software copy. Stage one coherent palette before
+   touching CRAM, so replay and the background use exactly the same data. */
+SMALL static void send_colours(void) {
+#ifdef PAL_CPU_TEST
+    if(pal) {
+        const volatile u16 *src=(const volatile u16 *)(WIN+0x6200);
+        for(u16 i=0;i<32;i++) shadow[i]=src[i];
+        u16 border=black?0:src[35];
+        CTRL=0xc0000000;
+        for(u16 i=0;i<32;i++) DATA=shadow[i];
+        CTRL=0xc0420000;
+        DATA=shadow[0]; DATA=shadow[16]; DATA=border;
+        coloured=1;
+        return;
+    }
+#endif
+    go(&colours); go(&line2);
+    if(black) { CTRL=0xc0460000; DATA=0; }
+    coloured=1;
+}
 static void colour_time(void) { if(!coloured && deep()>=(pal?258:233)) send_colours(); }
 /* Before a copy of this many words: if it would last past the hidden lines, wait for them and send the colours first. */
 static void room(u16 words) {
@@ -347,7 +386,7 @@ static void rows(u16 lo16,u16 hi16,u16 from,u16 to,u16 tall) {
 }
 struct change { u16 at,value; };
 static struct change change[256];
-static u16 shadow[32];                                 /* the game's colours, for changes of border */
+
 static void apply(const struct change *c) {
     u16 k=c->at&31;
     if(c->at&0x80) {
@@ -359,21 +398,89 @@ static void apply(const struct change *c) {
     if(!(k&15)) { CTRL=k?0xc0440000:0xc0420000; DATA=c->value; }
     shadow[k]=c->value;
 }
+/* Legacy graphics use one MD tile per screen cell. The upper third
+   skips the font and the sprites in MD VRAM. Acknowledge only complete
+   groups. Each copy stays inside one source and destination bank. */
+static void legacy_copy(u16 words,u16 from,u16 dest) {
+    struct dma d;
+    make(&d,words,0x10000UL+from,vram(dest)); go(&d);
+}
+SMALL static void legacy_frame(u16 flags,u16 back) {
+    static const u16 fixed[16]={0,0,0x2c2,0x6e6,0xe44,0xe66,0x44c,0xec4,
+        0x46e,0x68e,0x4cc,0x8cc,0x282,0xc4c,0xccc,0xeee};
+    static u16 resume;
+    VREG=0x8004; VREG=0x9202; VREG=0x8b00;
+    CTRL=0x40000010; DATA=496; DATA=496;
+    CTRL=vram(0xf400); DATA=0; DATA=0;
+    if(!legacy_active) {
+        legacy_active=1; resume=0; CART(25)=128;
+        legacy_copy(1024,0xc000,0xc000); legacy_copy(1024,0xc800,0xe000);
+    }
+    legacy_copy(128,0xa000,0xf800);
+    /* Initialise the plane maps with the display off. The first frame
+       may exceed the hidden interval, so keep it blank until tiles arrive. */
+    while(deep()<(pal?258:233)) {}
+    CTRL=0xc0000000;
+    for(u16 i=0;i<16;i++) DATA=fixed[i];
+    CTRL=0xc0460000; DATA=fixed[back&15];
+    VREG=0x8700|(black?0:(back&15));
+    u16 deadline=pal?305:255;
+    for(u16 j=0;j<8;j++) {
+        u16 block=resume, mask=REG(WIN+0x1b000UL+2*block);
+        for(u16 i=0;mask;i++,mask>>=1) if(mask&1) {
+            if(deep()>=deadline) goto done;
+            u16 k=block*16+i;
+            if(k<96) {
+                u16 addr=k<<8;
+                legacy_copy(128,addr,k<64?addr:addr+0x6000);
+            } else {
+                u16 addr=0x6000+((k-96)<<9);
+                legacy_copy((flags&3)==3?256:(flags&3)?64:16,addr,addr);
+            }
+            CART(25)=k;
+        }
+        resume=(block+1)&7;
+    }
+done:
+    if(pal) while(deep()<300) {}
+    u16 y; do y=line(); while(y>=200 && y!=255);
+    at_change(flags&0x40?0x8154:0x8114);
+    while(line()<120) {}
+    u8 one=poll(0);u16 save=combo;u8 two=poll(2);combo=save;
+    if(combo) one=two=0;
+    CART(3)=swap?((u16)one<<8)|two:((u16)two<<8)|one;
+}
 static void play(void) {
     make(&sat,256,0x6000,vram(0xf800)); make(&colours,32,0x6200,0xc0000000); make(&line2,3,0x6242,0xc0420000);
     combo=0;
     run_n=run_at=0;
     while(line()>=180 || line()<16) {}
     while(line()<207) {}
-    pal=(VREG&1)<<2; CART(10)=1|pal; CART(3)=0; CART(2)=1;
+    pal=standard(); CART(10)=1|pal; CART(3)=0; CART(2)=1;
     u16 tall=0;
     for(;;) {
         /* ---- the picture is over */
         u16 end=tall?224:208;
         if(combo && menu(end-3)) return;
-        at_line(end-1,0x8f02); pal=(VREG&1)<<2; CART(10)=(tall?3:1)|pal; began=end-1;
+        at_line(end-1,0x8f02); pal=standard(); CART(10)=(tall?3:1)|pal; began=end-1;
         at_line(end,0x8114);
         u16 s=CART(9),flags=CART(10); tall=s>>15; coloured=0;
+        if(!(flags&0x400)) {
+            legacy_frame(flags,s&15); run_n=run_at=0; continue;
+        }
+        if(legacy_active) {
+            legacy_active=0; VREG=0x8723;
+            /* A Mode 4 game may have filled pattern RAM in legacy mode. */
+            struct dma d;
+            for(u16 i=0;i<4;i++) {
+                make(&d,2048,i<<12,vram(i<<12)); go(&d);
+            }
+            CART(9)=1;
+            make(&d,2048,0x4000,vram(0xc000));go(&d);
+            make(&d,2048,0x5000,vram(0xe000));go(&d);
+            while(line()>=180 || line()<16) {}
+            continue;
+        }
         go(&sat); cost=256+START_COST;
         CART(9)=1;                                     /* fix the list of changed rows */
         VREG=0x8004|(edge?0:(flags>>8)&0x20);                  /* the left column can be masked, as on the original */
@@ -405,6 +512,9 @@ static void play(void) {
         u16 y; do y=line(); while(y>=200 && y!=255);   /* on as line 0 begins, or as the next one does if late */
         at_change(flags&0x40?0x8154:0x8114);
         /* ---- the console draws. Follow the game down the rest of its picture. */
+#ifdef PAL_CPU_TEST
+        if(!pal)
+#endif
         { const volatile u32 *c=(const volatile u32 *)(WIN+0x6200); u32 *t=(u32 *)shadow; for(u16 i=0;i<16;i++) t[i]=c[i]; }
         u16 got=0,used=0,padded=0;
         for(;;) {
@@ -439,7 +549,7 @@ static void play(void) {
     }
 }
 void main(void) {
-    if(CART(0)!=0x534d || CART(1)!=4) fail(0x00e);     /* red: wrong mapper */
+    if(CART(0)!=0x534d || CART(1)!=5) fail(0x00e);     /* red: wrong mapper */
     VREG=0x8104;
     REG8(0xa1000b)=0x40;
     setup();

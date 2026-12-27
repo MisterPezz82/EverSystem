@@ -7,7 +7,7 @@ module sms_machine(input clk,reset,codemasters,korean,turbo,japan,fm_on,limit,pa
     output ram_wr,input [7:0] ram_q,
     output cart_sel,cart_wr,output [14:0] cart_addr,input [7:0] cart_q,
     output [8:0] x,y,output tall,
-    input [14:1] va,output [15:0] vq,output [8:0] run_tile,output [6:0] run_len,output run_ok,input run_hold,run_take,
+    input sg,ack,input [7:0] index,input [16:1] va,output [15:0] vq,output [8:0] run_tile,output [6:0] run_len,output run_ok,input run_hold,run_take,
     input rows_take,output [31:0] rows_a,rows_b,output [7:0] f_scroll,f_r0,f_r1,recorded,output [8:0] events,output [15:0] frames,output [4:0] cut_n,
     output signed [15:0] sound);
     reg [4:0] phase=0; reg ce_pix=0,ce_cpu=0;
@@ -29,8 +29,8 @@ module sms_machine(input clk,reset,codemasters,korean,turbo,japan,fm_on,limit,pa
         .M1_n(m1_n),.MREQ_n(mreq_n),.IORQ_n(iorq_n),.RD_n(rd_n),.WR_n(wr_n),
         .A(a),.DI(di),.DO(dout),.DIRSet(1'b0),.DIR(230'd0));
     wire io=!iorq_n && m1_n; wire mem_wr=!mreq_n && !wr_n;
-    gg_mapper map(.clk(clk),.reset(reset),.codemasters(codemasters),.korean(korean),.page_mask(page_mask),
-        .a(a),.d(dout),.wr(mem_wr),.rom_addr(rom_addr),.cart_ram(cart_sel),.cart_addr(cart_addr));
+    gg_mapper map(.clk(clk),.reset(reset),.codemasters(codemasters && !sg),.korean(korean && !sg),.page_mask(page_mask),
+        .a(a),.d(dout),.wr(mem_wr && !sg),.rom_addr(rom_addr),.cart_ram(cart_sel),.cart_addr(cart_addr));
     assign ram_wr=mem_wr && a[15:14]==2'b11; assign cart_wr=mem_wr && cart_sel;
     // One strobe for each access, two clocks after it begins so that address and data have settled.
     wire io_rd=io && !rd_n, io_wr=io && !wr_n; reg [3:0] rh,wh; always @(posedge clk) begin rh<={rh[2:0],io_rd};wh<={wh[2:0],io_wr}; end
@@ -51,7 +51,7 @@ module sms_machine(input clk,reset,codemasters,korean,turbo,japan,fm_on,limit,pa
         end
     end
     always @(posedge clk) case(a[7:6])
-        2'b11:io_q<=fm_on && a[7:0]==8'hf2 ? {6'd0,mode}:a[0]?{th2,th1,1'b1,1'b1,~pad[13:10]}:{~pad[9:8],~pad[5:0]};
+        2'b11:io_q<=!sg && fm_on && a[7:0]==8'hf2 ? {6'd0,mode}:a[0]?{th2,th1,1'b1,1'b1,~pad[13:10]}:{~pad[9:8],~pad[5:0]};
         2'b01:io_q<=a[0]?hlatch:vcount;
         default:io_q<=8'hff;
     endcase
@@ -60,7 +60,7 @@ module sms_machine(input clk,reset,codemasters,korean,turbo,japan,fm_on,limit,pa
         else if(cart_sel) di=cart_q;
         else di=rom_q;
     sms_vdp video(.clk(clk),.reset(reset),.ce_pix(ce_pix),.wr(wr_go && a[7:6]==2'b10),.rd(rd_go && a[7:6]==2'b10),.port(a[0]),
-        .d(dout),.q(vdp_q),.irq_n(irq_n),.vcount(vcount),.x(x),.y(y),.tall(tall),.a(va),.mq(vq),
+        .d(dout),.q(vdp_q),.irq_n(irq_n),.vcount(vcount),.x(x),.y(y),.tall(tall),.a(va[14:1]),.bank(va[16:15]),.sg(sg),.ack(ack),.index(index),.mq(vq),
         .run_tile(run_tile),.run_len(run_len),.run_ok(run_ok),.run_hold(run_hold),.run_take(run_take),
         .rows_take(rows_take),.rows_a(rows_a),.rows_b(rows_b),.f_scroll(f_scroll),.f_r0(f_r0),.f_r1(f_r1),
         .recorded(recorded),.events(events),.frames(frames),.limit(limit),.pal(pal),.cut_n(cut_n));
@@ -71,7 +71,7 @@ module sms_machine(input clk,reset,codemasters,korean,turbo,japan,fm_on,limit,pa
     reg [1:0] mode; always @(posedge clk) if(reset) mode<=0; else if(wr_go && a[7:0]==8'hf2) mode<=dout[1:0];
     wire signed [15:0] fm_out; fm_sound fm(.clk(clk),.reset(reset),.ce(ce_cpu),.wr(wr_go && a[7:1]==7'h78),.a0(a[0]),.d(dout),.sound(fm_out));
     // One FM channel is nearly as loud as one of the usual chip's, as in MAME. The sum gets room by halving the latter.
-    wire fm_heard=fm_on && mode[0], psg_heard=!fm_on || mode[0]==mode[1];
+    wire fm_heard=!sg && fm_on && mode[0], psg_heard=sg || !fm_on || mode[0]==mode[1];
     wire signed [17:0] f18={{2{fm_out[15]}},fm_out}, p18={{2{l[10]}},l,5'd0};
     wire signed [17:0] both=(psg_heard?(fm_heard?p18>>>1:p18):18'sd0)+(fm_heard?(f18<<<4)-(f18<<<1):18'sd0);
     reg signed [15:0] mixed; always @(posedge clk) mixed<=both>18'sd32767 ?16'sd32767:both<-18'sd32768 ?-16'sd32768:both[15:0];

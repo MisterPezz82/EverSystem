@@ -9,7 +9,7 @@ module sms_vdp(input clk,reset,ce_pix,
     input wr,rd,port,input [7:0] d,output reg [7:0] q,     // one-clock strobes. port: 0 data, 1 control
     output irq_n,output [7:0] vcount,output reg [8:0] x,y,output tall,
     // console side. a is the word address inside the 32 KiB window; answers follow two clocks after a settles
-    input [14:1] a,output reg [15:0] mq,
+    input [14:1] a,input [16:15] bank,input ack,input [7:0] index,input sg,output reg [15:0] mq,
     output [8:0] run_tile,output [6:0] run_len,output run_ok,input run_hold,run_take,
     input rows_take,output reg [31:0] rows_a,rows_b,
     output reg [7:0] f_scroll,f_r0,f_r1,output reg [7:0] recorded,output reg [8:0] events,output reg [15:0] frames,
@@ -17,7 +17,7 @@ module sms_vdp(input clk,reset,ce_pix,
     initial begin x=0;y=0;frames=0; end
     localparam EDGE=318;                       // interrupts, line count and scroll latch happen here
     // ---- registers
-    reg [7:0] r0,r1,r2,r5,r6,r7,r8,r9,r10;
+    reg [7:0] r0,r1,r2,r3,r4,r5,r6,r7,r8,r9,r10;
     reg [13:0] addr; reg [1:0] code; reg second; reg [7:0] buffer;
     assign tall=r1[4] && r0[1] && r0[2] && !r1[3];
     wire [8:0] height=tall?9'd224:9'd192;
@@ -32,15 +32,23 @@ module sms_vdp(input clk,reset,ce_pix,
     wire [8:0] v=x>EDGE ? (y==bottom?9'd0:y+1'b1):y;
     assign vcount=pal?(v>(tall?9'd258:9'd242)?v[7:0]-8'd57:v[7:0]):v>(tall?9'd234:9'd218)?v[7:0]-8'd6:v[7:0];
     reg set_ovf,set_coll;
+    reg [4:0] fifth;
+    wire tms_mode=!r0[2];
     reg vint,lint,ovf,coll; reg [7:0] count;
     assign irq_n=!((vint && r1[5]) || (lint && r0[4]));
     // ---- video memory: four byte lanes, so a row of a tile is one read. A second copy serves the sprite check.
     reg [7:0] cd; reg [2:0] st; reg [13:0] ca; wire [31:0] cq,mrow,srow;
     wire we=st==4; wire [11:0] maddr; reg [11:0] saddr;
+    wire [11:0] legacy_addr;
+    wire [15:0] legacy_q;
+    wire legacy_busy;
+    legacy tms(.clk(clk),.reset(reset),.begin_frame(line_end && y==193),
+        .enable(!r0[2]),.r0(r0),.r1(r1),.r2(r2),.r3(r3),.r4(r4),.r5(r5),.r6(r6),.r7(r7),
+        .address(legacy_addr),.data(srow),.a({bank[15],a}),.ack(ack),.index(index),.q(legacy_q),.busy(legacy_busy));
     genvar g;
     generate for(g=0;g<4;g=g+1) begin: lane
         sms_ram2 #(12) main(.clk(clk),.aa(ca[13:2]),.awe(we && ca[1:0]==g),.ad(cd),.aq(cq[g*8+:8]),.ba(maddr),.bq(mrow[g*8+:8]));
-        sms_ram1 #(12,8) copy(.clk(clk),.wa(ca[13:2]),.we(we && ca[1:0]==g),.d(cd),.ra(saddr),.q(srow[g*8+:8]));
+        sms_ram1 #(12,8) copy(.clk(clk),.wa(ca[13:2]),.we(we && ca[1:0]==g),.d(cd),.ra(legacy_busy?legacy_addr:saddr),.q(srow[g*8+:8]));
     end endgenerate
     wire [7:0] old=cq[{ca[1:0],3'd0}+:8];
     // ---- the game's accesses. They come at least 60 clocks apart; one takes five.
@@ -56,11 +64,11 @@ module sms_vdp(input clk,reset,ce_pix,
         end
         if(set_ovf) ovf<=1; if(set_coll) coll<=1;
         if(reset) begin
-            r0<=8'h36;r1<=8'h80;r2<=8'hff;r5<=8'hff;r6<=8'hfb;r7<=0;r8<=0;r9<=0;r10<=8'hff;
+            r0<=sg?8'd0:8'h36;r3<=0;r4<=0;r1<=8'h80;r2<=8'hff;r5<=8'hff;r6<=8'hfb;r7<=0;r8<=0;r9<=0;r10<=8'hff;
             addr<=0;code<=0;second<=0;buffer<=0;vint<=0;lint<=0;ovf<=0;coll<=0;st<=0;fetch<=0;ca<=0;cd<=0;q<=8'hff;count<=8'hff;
         end else if(rd) begin
             second<=0;
-            if(port) begin q<={vint,ovf,coll,5'b11111};vint<=0;lint<=0;ovf<=0;coll<=0; end
+            if(port) begin q<={vint,ovf,coll,tms_mode && ovf?fifth:5'b11111};vint<=0;lint<=0;ovf<=0;coll<=0; end
             else begin q<=buffer;ca<=addr;fetch<=1;addr<=addr+1'b1; end
         end else if(wr) begin
             if(port) begin
@@ -69,13 +77,13 @@ module sms_vdp(input clk,reset,ce_pix,
                 else begin
                     addr[13:8]<=d[5:0];code<=d[7:6];
                     if(d[7:6]==0) begin ca<={d[5:0],addr[7:0]};fetch<=1;addr<={d[5:0],addr[7:0]}+1'b1; end
-                    if(d[7:6]==2) case(d[3:0])
-                        0:r0<=addr[7:0]; 1:r1<=addr[7:0]; 2:r2<=addr[7:0]; 5:r5<=addr[7:0]; 6:r6<=addr[7:0];
+                    if(d[7:6]==2) case(sg?{1'b0,d[2:0]}:d[3:0])
+                        0:r0<=sg?{6'd0,addr[1:0]}:addr[7:0]; 1:r1<=addr[7:0]; 2:r2<=addr[7:0]; 3:r3<=addr[7:0]; 4:r4<=addr[7:0]; 5:r5<=addr[7:0]; 6:r6<=addr[7:0];
                         7:r7<=addr[7:0]; 8:r8<=addr[7:0]; 9:r9<=addr[7:0]; 10:r10<=addr[7:0]; default:; endcase
                 end
             end else begin
                 second<=0;buffer<=d;addr<=addr+1'b1;
-                if(code==3) begin cram_we<=1;cram_wa<=addr[4:0];cram_wd<=d[5:0]; end
+                if(code==3 && !sg) begin cram_we<=1;cram_wa<=addr[4:0];cram_wd<=d[5:0]; end
                 else begin ca<=addr;cd<=d;st<=1; end
             end
         end
@@ -90,7 +98,7 @@ module sms_vdp(input clk,reset,ce_pix,
         cramq<=cram[ci[4:0]];
         remap<=0;
         if(start) begin
-            ci<=0;f_scroll<=r9;f_r0<=r0;f_r1<=r1;
+            ci<=0;f_scroll<=r0[2]?r9:{4'd0,r7[3:0]};f_r0<=r0;f_r1<=r1;
             nb<=r2[3:1];nt<=tall;remap<=nb!=r2[3:1] || nt!=tall;
         end else if(!ci[5]) ci<=ci+1'b1;
         ciq<=ci;
@@ -98,10 +106,11 @@ module sms_vdp(input clk,reset,ce_pix,
             snap[ciq[4:0]]<=cramq;
             if(ciq==0) c0<=cramq; if(ciq==16) c16<=cramq; if(ciq=={2'b01,r7[3:0]}) cb<=cramq;
         end
-        if(reset) begin ci<=32;ciq<=32;nb<=7;nt<=0;f_r1<=0;f_r0<=0;f_scroll<=0;c0<=0;c16<=0;cb<=0; end
+        if(reset) begin ci<=32;ciq<=32;nb<=7;nt<=0;f_r1<=0;f_r0<=8'h36;f_scroll<=0;c0<=0;c16<=0;cb<=0; end
     end
     // ---- what happens partway down: each line's sideways scroll, and changes of colour, backdrop and display
     reg [8:0] hs[0:255]; reg [8:0] hsq;
+    reg overflow;
     reg [19:0] ev[0:255]; reg [19:0] evq; reg [7:0] r7o; reg r1o;
     wire [8:0] next=y==bottom?9'd0:y+1'b1;
     wire [5:0] cram_was=cram[cram_wa];
@@ -112,7 +121,8 @@ module sms_vdp(input clk,reset,ce_pix,
         if(ce_pix && x==EDGE+2 && next<height) begin hs[next[7:0]]<={1'b0,r0[6] && next<16 ? 8'd0:r8};recorded<=next[7:0]+1'b1; end
         else if(ce_pix && x==EDGE && y==bottom) recorded<=0;
         cw1<=cram_we;cwa1<=cram_wa;cwd1<=cram_wd;cwo1<=cram_was;
-        if(start || reset) begin events<=0;r7o<=r7;r1o<=r1[6]; end
+        if(showing && events[8] && ((cw1 && cwd1!=cwo1) || r1o!=r1[6] || r7o[3:0]!=r7[3:0])) overflow<=1;
+        if(start || reset) begin overflow<=0;events<=0;r7o<=r7;r1o<=r1[6]; end
         else if(showing && !events[8]) begin
             if(cw1) begin if(cwd1!=cwo1) begin ev[events[7:0]]<={at[7:0],1'b0,cwa1,cwd1};events<=events+1'b1; end end
             else if(r1o!=r1[6]) begin r1o<=r1[6];ev[events[7:0]]<={at[7:0],6'b100000,5'd0,r1[6]};events<=events+1'b1; end
@@ -133,7 +143,7 @@ module sms_vdp(input clk,reset,ce_pix,
     always @(posedge clk) begin qq<=queued[qa]; if(qwe) queued[qa]<=qd; fq<=fifo[rp[8:0]]; end
     always @(posedge clk) begin
         qwe<=0;
-        if(changed) begin
+        if(changed && r0[2]) begin
             if(in_nt) begin da[ntoff[10:6]]<=1; if(ca[0] && (was[3]^cd[3])) db[ntoff[10:6]]<=1; end
             want<=1;wt<=ca[13:5];               // games keep tiles in unused rows of the name table too (OutRun)
         end
@@ -168,7 +178,7 @@ module sms_vdp(input clk,reset,ce_pix,
     reg occ[0:255]; reg oq,owe,od; reg [7:0] oa; reg [6:0] found;
     initial for(i=0;i<256;i=i+1) occ[i]=0;
     always @(posedge clk) begin oq<=occ[oa]; if(owe) occ[oa]<=od; end
-    wire [7:0] sy=srow[{si[1:0],3'd0}+:8];
+    wire [7:0] sy=tms_mode?srow[7:0]:srow[{si[1:0],3'd0}+:8];
     wire [7:0] dy=y[7:0]-sy-8'd1;
     wire [5:0] sh=(r1[1]?6'd16:6'd8)<<r1[0];
     wire [4:0] cd5=sd[sk[2:0]]; wire [3:0] srown=r1[0]?cd5[4:1]:cd5[3:0];
@@ -177,31 +187,44 @@ module sms_vdp(input clk,reset,ce_pix,
     wire [15:0] pair=sl[sk[2:0]][0]?srow[31:16]:srow[15:0];
     wire [8:0] spx=sx+px;
     wire [2:0] bitn=3'd7-(r1[0]?px[3:1]:px[2:0]);
+    reg right_half;
+    wire [7:0] tms_tile=r1[1]?{stile[7:2],right_half,srown[3]}:stile;
+    wire [11:0] tms_row={r6[2:0],tms_tile,srown[2]};
     always @(posedge clk) begin
         set_ovf<=0;set_coll<=0;owe<=0; w<=w+1'b1;
-        if(line_end) begin ss<=1;w<=0;si<=0;sn<=0;sk<=0;ended<=0;found<=64;saddr<={r5[6:1],6'd0};cl<=0; end
+        if(line_end) begin ss<=1;w<=0;si<=0;sn<=0;sk<=0;ended<=0;found<=64;saddr<=tms_mode?{r5[6:0],5'd0}:{r5[6:1],6'd0};cl<=0; end
         else case(ss)
             1:if(w==3) begin                                   // which sprites are on this line
                 if(!ended && sy==8'hd0 && !tall) begin ended<=1;found<=si; end
-                else if(!ended && dy<sh && showing && r1[6]) begin
-                    if(sn==8) set_ovf<=1; else begin sl[sn[2:0]]<=si[5:0];sd[sn[2:0]]<=dy[4:0];sn<=sn+1'b1; end end
-                si<=si+1'b1; saddr<={r5[6:1],2'b00,si[5:2]}+(si[1:0]==3);
-                if(si==63) begin ss<=2; last<=(!ended && sy==8'hd0 && !tall)?si:ended?found:7'd64; end
+                else if(!ended && dy<sh && showing && r1[6] && !(tms_mode && r1[4])) begin
+                    if(sn==(tms_mode?4:8)) begin
+                        if(!ovf) fifth<=si[4:0];
+                        set_ovf<=1;
+                    end else begin sl[sn[2:0]]<=si[5:0];sd[sn[2:0]]<=dy[4:0];sn<=sn+1'b1; end end
+                si<=si+1'b1; saddr<=tms_mode?{r5[6:0],si[4:0]+5'd1}:{r5[6:1],2'b00,si[5:2]}+(si[1:0]==3);
+                if(si==(tms_mode?31:63)) begin ss<=2; last<=(!ended && sy==8'hd0 && !tall)?si:ended?found:7'd64; end
               end
             2:begin                                            // forget the line before
-                oa<=cl[7:0];od<=0;owe<=1;cl<=cl+1'b1; if(cl==255) begin ss<=sn==0?3'd0:3'd3;w<=0;saddr<={r5[6:1],1'b1,sl[0][5:1]}; end
+                oa<=cl[7:0];od<=0;owe<=1;cl<=cl+1'b1; if(cl==255) begin ss<=sn==0?3'd0:3'd3;w<=0;saddr<=tms_mode?{r5[6:0],sl[0][4:0]}:{r5[6:1],1'b1,sl[0][5:1]}; end
               end
-            3:if(w==3) begin sx<={1'b0,pair[7:0]}-(r0[3]?9'd8:9'd0);stile<=pair[15:8];ss<=4;w<=0; end
-            4:begin saddr<={stn,srown[2:0]}; if(w==3) begin bits<=solid;px<=0;ss<=5;w<=0; end end
+            3:if(w==3) begin right_half<=0;
+                sx<=tms_mode?{1'b0,srow[15:8]}-(srow[31]?9'd32:9'd0):{1'b0,pair[7:0]}-(r0[3]?9'd8:9'd0);
+                stile<=tms_mode?srow[23:16]:pair[15:8];ss<=4;w<=0; end
+            4:begin saddr<=tms_mode?tms_row:{stn,srown[2:0]}; if(w==3) begin bits<=tms_mode?srow[{srown[1:0],3'd0}+:8]:solid;px<=0;ss<=5;w<=0; end end
             5:begin                                            // its dots, four clocks each
                 if(w==0) oa<=spx[7:0];
                 if(w==3) begin
                     if(bits[bitn] && !spx[8]) begin if(oq) set_coll<=1; od<=1;owe<=1; end
                     px<=px+1'b1;
-                    if(px==(r1[0]?5'd15:5'd7)) begin sk<=sk+1'b1; w<=0; if(sk+1'b1==sn) ss<=0; else ss<=6; end
+                    if(px==(r1[0]?5'd15:5'd7)) begin
+                        w<=0;
+                        if(tms_mode && r1[1] && !right_half) begin
+                            right_half<=1; sx<=sx+(r1[0]?16:8); ss<=4;
+                        end else begin sk<=sk+1'b1; if(sk+1'b1==sn) ss<=0; else ss<=6; end
+                    end
                 end
               end
-            6:begin saddr<={r5[6:1],1'b1,sl[sk[2:0]][5:1]};ss<=3;w<=0; end
+            6:begin saddr<=tms_mode?{r5[6:0],sl[sk[2:0]][4:0]}:{r5[6:1],1'b1,sl[sk[2:0]][5:1]};ss<=3;w<=0; end
             default:;
         endcase
         if(reset) begin ss<=0;last<=0; end
@@ -239,7 +262,7 @@ module sms_vdp(input clk,reset,ce_pix,
     always @(posedge clk) begin
         cwe<=0; lw<=lw+1'b1;
         case(lim)
-            0:if(line_end && y==bottom-9'd3) begin lim<=1;lc<=0;cut_n<=0; end
+            0:if(r0[2] && line_end && y==bottom-9'd3) begin lim<=1;lc<=0;cut_n<=0; end
             1:begin cwe<=1;cwa<=lc;cwd<=0;fate[lc[5:0]]<=0;lc<=lc+1'b1; if(lc==255) begin ls<=0;lw<=0;lim<=limit && !r1[0] && r1[6]?3'd2:3'd0; end end
             2:if(lw==3) begin ly<=mrow[{ls[1:0],3'd0}+:8]; lim<=mrow[{ls[1:0],3'd0}+:8]==8'hd0 && !tall?3'd0:3'd3; end
             3:if(lw==3) begin lt<=ls[0]?mrow[31:24]:mrow[15:8];lk<=0;lm<=0;keeps<=0;drops<=0;lim<=4; end
@@ -259,7 +282,7 @@ module sms_vdp(input clk,reset,ce_pix,
         if(reset) begin lim<=0;cut_n<=0; end
     end
     wire gone=sn_>=last; wire [9:0] base=tall?10'd129:10'd145;
-    always @* if(!a[14]) mq=tw;
+    always @* if(bank[16]) mq=legacy_q; else if(!a[14]) mq=tw;
         else if(!a[13]) mq=a[12]?{2'b01,4'd0,1'b1,8'd0,cellw[11]}:{cellw[12],1'b0,cellw[11],cellw[10],cellw[9],2'b00,cellw[8:0]};
         else if(!a[12]) begin
             if(a[10]) mq=cut_mask[a[9:6]][a[5:2]]?16'd0:tw;

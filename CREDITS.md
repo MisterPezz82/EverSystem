@@ -15,7 +15,7 @@
 
 ## The bit with my name on it
 
-**MisterPezz82 / Pezz 82** had the idea, made the decisions and tested on a real console. **Anthropic's Claude** wrote most of the FPGA logic, launcher, art scripts, tests and documentation. **OpenAI's ChatGPT and Codex** helped with the EverBoy parts it reuses. The upstream developers didn't sign off on this, so please bring EverSystem bugs here, not to them.
+**MisterPezz82 / Pezz 82** had the idea, made the decisions and tested on a real console. **Anthropic's Claude** wrote most of the FPGA logic, launcher, art scripts, tests and documentation. **OpenAI's ChatGPT and Codex** helped with the EverBoy parts it reuses. Codex developed the 0.7 SG-1000 support and expanded the PAL and NTSC tests. The upstream developers didn't sign off on this, so please bring EverSystem bugs here, not to them.
 
 ## Sources and terms
 

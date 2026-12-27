@@ -138,6 +138,7 @@ module top(
     reg pal=0;                                 // the console runs at 50 Hz
     reg [15:0] pad=0;
     reg [11:0] cart=12'h0ff;                   // korean, japan, turbo, codemasters, 16 KiB page mask
+    wire sg=cart[11] && cart[8];
     reg [5:0] write_idx; reg [15:0] write_data;
     always @(posedge pc) begin
         rst<={rst[1:0],console_reset || !locked};
@@ -174,7 +175,7 @@ module top(
     reg [15:0] response;
     always @* case(idx)
         0:response=16'h534d;                   // "SM"
-        1:response=16'h0004;                   // must match the launcher
+        1:response=16'h0005;                   // must match the launcher
         2:response={15'd0,run};
         3:response=pad;
         4:response={4'd0,cart};
@@ -221,7 +222,7 @@ module top(
     end
     reg zero_we=0;
     always @(posedge pc) zero_we<=clearing && clear_count[3:2]==1;
-    assign SRM_A=clearing?{5'd0,clear_count[16:4]}:{5'd0,za[12:0]};
+    assign SRM_A=clearing?{5'd0,clear_count[16:4]}:{5'd0,sg?{3'd0,za[9:0]}:za[12:0]};
     assign SRM_D=clearing?16'd0:(drive && ram_wr)?{8'd0,zd}:16'hzzzz;
     assign SRM_CEn=!(live || clearing);
     assign SRM_OEn=!live || ram_wr;
@@ -237,7 +238,7 @@ module top(
     sms_machine core(.clk(pc),.reset(!live),.codemasters(cart[8]),.turbo(cart[9]),.japan(cart[10]),.korean(cart[11]),.fm_on(opts[0]),.limit(opts[1]),.pal(pal),.stall(stall || freeze),
         .page_mask(cart[7:0]),.pad(pad),.a(za),.dout(zd),.rom_addr(rom_addr),.rom_q(rom_q),
         .ram_wr(ram_wr),.ram_q(SRM_D[7:0]),.cart_sel(cart_sel),.cart_wr(cart_wr),.cart_addr(cart_addr),.cart_q(BRM_D[7:0]),
-        .x(x),.y(y),.tall(tall),.va(MD_A[14:1]),.vq(vq),.run_tile(run_tile),.run_len(run_len),.run_ok(run_ok),.run_hold(run_hold),.run_take(run_take),
+        .x(x),.y(y),.tall(tall),.va(MD_A[16:1]),.sg(sg),.ack(write_hist[2:1]==1 && write_idx==25),.index(write_data[7:0]),.vq(vq),.run_tile(run_tile),.run_len(run_len),.run_ok(run_ok),.run_hold(run_hold),.run_take(run_take),
         .rows_take(rows_take),.rows_a(rows_a),.rows_b(rows_b),.f_scroll(f_scroll),.f_r0(f_r0),.f_r1(f_r1),
         .recorded(recorded),.events(events),.frames(frames),.cut_n(cut_n),.sound(sound));
     assign DAC_SCLK=1'b1;

@@ -29,10 +29,10 @@ The simulation scripts need Verilator, GHDL and MAME, and your own games in `pri
 
 | | |
 |---|---|
-| Logic elements | 9,193 of 15,408 (60%) |
-| M9K memory blocks | 45 of 56 |
-| Worst setup slack | 3.653 ns |
-| Worst hold slack | 0.126 ns |
+| Logic elements | 13,825 of 15,408 (90%) |
+| M9K memory blocks | 56 of 56 |
+| Worst setup slack | 4.007 ns |
+| Worst hold slack | 0.143 ns |
 | Tool | Quartus II 13.1 |
 
 The external pins have no timing constraints, so those figures cover the inside of the chip only.
@@ -98,6 +98,12 @@ has 51 more blank lines, so more changed tiles fit in each picture.
 
 The console's chip shows 16 sprites a line. For the original's 8, the FPGA works out before each picture which lines of which
 sprites to drop. Up to 16 partly dropped sprites get their own copies of their tiles; any past that stay whole.
+
+## Legacy video and tests
+
+`rtl/legacy.sv` reads the TMS9918A tables during vertical blank and caches patterns and colours. A changed group stays queued until the launcher copies it. The display can take several frames to catch up after a large update.
+
+Run `bash tools/unit07.sh` with Icarus Verilog for graphics, sprite clipping, collision and overflow tests. No games are needed. The standalone bench accepts `PAL=1` for 313 lines or `PAL=0` for 262 lines. After `bash tools/core.sh`, run `bash tools/sgcheck.sh Exerion` with your own `private/roms/Exerion.sg` to capture a MAME reference and exercise both standards. Use a fresh tag for every co-simulation. The source includes an optional original test pattern generator, `python3 tools/bars07.py bars.smg`.
 
 ## Checks (simulation)
 
