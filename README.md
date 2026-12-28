@@ -26,11 +26,11 @@ A Mega Drive can already play Master System games. It has most of one inside, an
 
 These are **simulation screenshots**: the real launcher and FPGA design running together on a PC, not photos of a telly. No games included.
 
-## What's new in 0.8 - SG-1000 improvements
+## SG-1000 improvements in 0.8
 
-Monaco GP's road now holds together through bends that broke up in 0.7. The two hardware captures below show separate runs. The right side uses the 0.8 development build shipped here.
+Monaco GP's road now holds together through bends. The two hardware captures below show separate runs, with the current 0.8 build on the right.
 
-![Monaco GP on hardware. A broken road edge in 0.7 and a continuous bend in 0.8](docs/screens/monaco-gp.png)
+![Monaco GP road rendering on hardware, with EverSystem 0.8 shown on the right](docs/screens/monaco-gp.png)
 
 - Graphics I and II now reuse tile patterns so scrolling needs fewer transfers.
 - Sprite graphics get priority over background patterns. C-SO! has been tested in simulation and still needs a hardware check.
