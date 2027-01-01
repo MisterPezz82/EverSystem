@@ -55,7 +55,7 @@ static u16 standard(void) {
     u16 a=VREG,b=VREG,c=VREG;
     return (((a&b)|(a&c)|(b&c))&1)<<2;
 }
-static u16 began;                                      /* the console's line when the game began its line 0: 207 or 223 */
+static u16 began;                                      /* the console's line when the game began its line 0: normally 207 or 223 */
 /* The console's real line below its picture, 208-312, from the game's. The counter repeats itself there at 50 Hz. */
 static u16 deep(void) { u16 a=CART(5),b; while((b=CART(5))!=a) a=b; return a+began; }
 static u8 phase(u16 port,u8 th) {
@@ -82,6 +82,12 @@ static u8 key_a(void) { u8 a=~phase(0,0)&0x10; phase(0,0x40); return a; }
 #define GOLD 0x6000                                    /* palette line 3, the screen's own colours */
 static void text(u16 look,u16 x,u16 y,const char *s) { CTRL=vram(0xc000+(y*32+x)*2); while(*s) DATA=look|(FONT+(u8)*s++-32); }
 static void cell(u16 x,u16 y,u16 v) { CTRL=vram(0xc000+(y*32+x)*2); DATA=GOLD+ART+v; }
+static u16 dd_patterns;
+/* Start the SMS frame ahead of the host blanking interval. Double Dragon
+   streams fighter patterns during active display, after writing the SAT.
+   At host line 208 we want the game near line 153, with time to transfer
+   patterns before its next vertical interrupt on line 192. */
+#define DD_SYNC 55
 static u16 size,kind,turbo,region,legacy_active;
 static u16 limit,mute,edge,black,swap;                 /* the menu's: 8 sprites a line, FM off, left edge shown, black border, pads */
 /* What games are told about where the console was sold. Auto goes by the Mega Drive's version register. */
@@ -177,6 +183,10 @@ SMALL static void setup(void) {
     CTRL=vram(ART*32); for(u16 i=0;i<SPLASH_TILES*8;i++) DATAL=splash_tiles[i];
     /* the window hides line 15 of a game, where the display is already on: border colour, in front of everything */
     CTRL=vram(0xd000); for(u16 i=0;i<1024;i++) DATA=0xc000|(PLAIN+2);
+    /* Double Dragon (World), Sega header checksum and product ID.
+       Match the cartridge even when the EverDrive pads it to 512 KiB. */
+    dd_patterns=REG(ROM+0x7ffa)==0xc65c && REG(ROM+0x7ffc)==0x1270 &&
+                REG(ROM+0x7ffe)==0x004f && REG(ROM+0x0970)==0x3a20;
     size=detect_size(); kind=codemasters(); recall();
     if(REG(ROM+0xfff0)==0x4556 && REG(ROM+0xfff2)==0x4552 &&
        REG(ROM+0xfff4)==0x5359 && REG(ROM+0xfff6)==0x5354 &&
@@ -185,7 +195,7 @@ SMALL static void setup(void) {
         kind=3; size=1;
     }
     vblank(); fade(0); draw(0); draw_boost();
-    text(GREY,28,1,"0.8"); text(GREY,1,1,standard()?"PAL 50 HZ":"NTSC 60 HZ"); { const char *t=sizes[size]; text(GREY,kind?6:10,21,t); text(GREY,kind?15:19,21,kinds[kind]); }
+    text(GREY,28,1,"0.9"); text(GREY,1,1,standard()?"PAL 50 HZ":"NTSC 60 HZ"); { const char *t=sizes[size]; text(GREY,kind?6:10,21,t); text(GREY,kind?15:19,21,kinds[kind]); }
     text(GOLD,8,23,"C"); text(GREY,10,23,"MORE OPTIONS"); text(GOLD,2,25,"A+B+START"); text(GREY,12,25,"IN A GAME FOR MENU");
     egg(0,0);
     vblank(); VREG=0x9200; VREG=0x8144;
@@ -332,6 +342,9 @@ static u16 take(void) {
     w[0]=s[0]; if(!(w[0]>>16)) return 0;               /* the first word alone tells whether there is one */
     w[1]=s[1]; w[2]=s[2]; w[3]=s[3]; CART(11)=1;
     run_words[k]=((u16)(w[0]>>8)&0xff00)|(u8)w[0];
+    /* The dedicated transfer already covers these tiles. Keep any
+       run crossing the boundary so its suffix is never dropped. */
+    if(dd_patterns && ((w[3]>>17)&0x1fff)+run_words[k]<=1536) return 1;
     run_n++;
     return 1;
 }
@@ -466,18 +479,26 @@ finish:
     CART(3)=swap?((u16)one<<8)|two:((u16)two<<8)|one;
 }
 static void play(void) {
+    struct dma patterns[2];
+    if(dd_patterns) {
+        make(&patterns[0],1024,0,vram(0));
+        make(&patterns[1],512,0x800,vram(0x800));
+    }
     make(&sat,256,0x6000,vram(0xf800)); make(&colours,32,0x6200,0xc0000000); make(&line2,3,0x6242,0xc0420000);
     combo=0;
     run_n=run_at=0;
     while(line()>=180 || line()<16) {}
-    while(line()<207) {}
+    if(dd_patterns) { while(line()>=DD_SYNC) {} while(line()<DD_SYNC) {} }
+    else while(line()<207) {}
     pal=standard(); CART(10)=1|pal; CART(3)=0; CART(2)=1;
     u16 tall=0;
     for(;;) {
         /* ---- the picture is over */
         u16 end=tall?224:208;
         if(combo && menu(end-3)) return;
-        at_line(end-1,0x8f02); pal=standard(); CART(10)=(tall?3:1)|pal; began=end-1;
+        at_line(end-1,0x8f02); pal=standard();
+        if(dd_patterns) began=DD_SYNC;
+        else { CART(10)=(tall?3:1)|pal; began=end-1; }
         at_line(end,0x8114);
         u16 s=CART(9),flags=CART(10); tall=s>>15; coloured=0;
         if(!(flags&0x400)) {
@@ -505,13 +526,29 @@ static void play(void) {
         CTRL=0x40000010;
         for(u16 i=0;i<16;i++) { u16 w=i>=12 && (flags&0x8000)?(tall?0:496):v; DATA=w; DATA=w; }
         { u16 n=CART(24); if(n) { room(n<<5); make(&cut,n<<5,0x6400,vram((FONT+0x40)<<5)); go(&cut); cost+=(n<<5)+START_COST; } }
+        /* Double Dragon reuses the low pattern slots for different fighters.
+           Copy them with this SAT before any queued background work. */
+        if(dd_patterns) {
+            for(u16 i=0;i<2;i++) {
+                u16 words=i?512:1024;
+                room(words); go(&patterns[i]); cost+=words+START_COST; colour_time();
+            }
+        }
         rows(CART(12),CART(13),0x4000,0xc000,tall);
         rows(CART(14),CART(15),0x5000,0xe000,tall);
         u16 budget=(tall?2650:BUDGET)+(pal?4000:0);
         /* the cost is an estimate, and many small copies take longer. The picture must not start late. */
         u16 limit_line=(pal?313:262)+(tall?0:12)-9;
+        if(dd_patterns) limit_line-=6; /* longer scroll DMA with the earlier sync */
         for(;;) {
             if(!run_n && !take()) break;
+            /* Skipped runs still consume bus time. Stop fetching before
+               scroll DMA even if the game is streaming tiles continuously. */
+            if(!run_n) {
+                colour_time();
+                if(deep()+2>=limit_line) break;
+                continue;
+            }
             u16 c=run_words[run_at]+START_COST;
             if(cost+c>budget || deep()+(c>>6)>limit_line) break;
             cost+=c; room(c); go(&runs[run_at]); run_at=(run_at+1)&(RUNS-1); run_n--; colour_time();
@@ -531,10 +568,13 @@ static void play(void) {
         if(!pal)
 #endif
         { const volatile u32 *c=(const volatile u32 *)(WIN+0x6200); u32 *t=(u32 *)shadow; for(u16 i=0;i<16;i++) t[i]=c[i]; }
-        u16 got=0,used=0,padded=0;
+        u16 got=0,used=0,padded=0,synced=0;
         for(;;) {
             y=line(); if(y>=end-3) break;
-            u16 e=CART(7); if(e>256) e=256;
+            /* The event and scroll buffers restart at the SMS frame
+               boundary. Consume only events from the current picture. */
+            if(dd_patterns && !synced && y>=DD_SYNC) { CART(10)=1|pal; synced=1; }
+            u16 e=synced?got:CART(7); if(e>256) e=256;
             if(got<e) { *(u32 *)&change[got]=*(const volatile u32 *)(WIN+0x7400+got*4); got++; }
             if(used<got) {
                 u16 at=(change[used].at>>8)+top;

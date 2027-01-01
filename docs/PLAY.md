@@ -1,6 +1,6 @@
-# Playing EverSystem 0.8
+# Playing EverSystem 0.9
 
-[Home](../README.md) · [Download the SD package](https://github.com/MisterPezz82/EverSystem/releases/download/v0.8/EverSystem-0.8.zip)
+[Home](../README.md) · [Download the SD package](https://github.com/MisterPezz82/EverSystem/releases/download/v0.9/EverSystem-0.9.zip)
 
 ## First run
 

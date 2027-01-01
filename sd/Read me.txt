@@ -1,4 +1,4 @@
-EverSystem 0.8
+EverSystem 0.9
 Master System and SG-1000 games on a Mega Drive or Genesis, for the Mega EverDrive Pro.
 https://github.com/MisterPezz82/EverSystem
 

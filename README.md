@@ -1,8 +1,8 @@
-# EverSystem 0.8
+# EverSystem 0.9
 
 **Play Master System and SG-1000 games from the Mega EverDrive Pro menu on your Mega Drive or Genesis, with a speed boost, less flicker and a menu inside the game.** Use the rename script for Master System games and the included converter for SG-1000 games. No BIOS needed.
 
-**[Download EverSystem 0.8 for SD card](https://github.com/MisterPezz82/EverSystem/releases/download/v0.8/EverSystem-0.8.zip)** · [Setup & controls](docs/PLAY.md) · [Build guide](docs/BUILD.md) · [Credits](CREDITS.md)
+**[Download EverSystem 0.9 for SD card](https://github.com/MisterPezz82/EverSystem/releases/download/v0.9/EverSystem-0.9.zip)** · [Setup & controls](docs/PLAY.md) · [Build guide](docs/BUILD.md) · [Credits](CREDITS.md)
 
 A Mega Drive can already play Master System games. It has most of one inside, and the EverDrive knows how to switch it on. So the fair question is why anyone would build another one in the cartridge. Here's the excuse:
 
@@ -26,9 +26,19 @@ A Mega Drive can already play Master System games. It has most of one inside, an
 
 These are **simulation screenshots**: the real launcher and FPGA design running together on a PC, not photos of a telly. No games included.
 
+## Double Dragon fix in 0.9
+
+**Double Dragon (World)** could show scrambled fighters as the game reused graphics tiles. EverSystem now gives the game more time to finish drawing those tiles before copying them with the sprite table. This timing change applies only to the matching Double Dragon cartridge. The 16-sprite option remains available.
+
+The fix worked on hardware that showed similar corruption with v0.8. These screenshots show the same frame in MAME/Verilator simulation with hardware-adjusted transfer timing.
+
+| v0.8 | v0.9 |
+|:--:|:--:|
+| ![Scrambled fighter](docs/screens/dd-before.png) | ![Fighter with correct graphics](docs/screens/dd-after.png) |
+
 ## SG-1000 improvements in 0.8
 
-Monaco GP's road now holds together through bends. The two hardware captures below show separate runs, with the current 0.8 build on the right.
+Monaco GP's road now holds together through bends. The two hardware captures below show separate runs, with the 0.8 build on the right.
 
 ![Monaco GP road rendering on hardware, with EverSystem 0.8 shown on the right](docs/screens/monaco-gp.png)
 
@@ -43,7 +53,7 @@ Check your saves before trusting a long playthrough.
 ## From download to sofa
 
 1. Back up your SD card, especially `MEGA/gamedata`.
-2. Extract **EverSystem-0.8.zip**. Merge its `MEGA` folder into the root of the SD card and keep what's already there. You should end up with `MEGA/edapp/smg/app.md`, `mapper.rbf` and `config.txt` side by side.
+2. Extract **EverSystem-0.9.zip**. Merge its `MEGA` folder into the root of the SD card and keep what's already there. You should end up with `MEGA/edapp/smg/app.md`, `mapper.rbf` and `config.txt` side by side.
 3. For Master System, copy unzipped `.sms` games to a normal games folder. Drag that folder onto **Rename sms to smg.bat**. It goes through every subfolder, tells you how many it found and asks before touching anything.
 4. For SG-1000, run `python sg.py "game.sg"` in the extracted folder and copy the new `.smg` file to the card. Keep these separate from the SMS rename scripts.
 5. Open the **game** in the EverDrive menu, not `app.md`. **B** is button 1, **C** is button 2, **Start** is Pause.

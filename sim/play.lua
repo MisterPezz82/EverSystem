@@ -26,6 +26,11 @@ end))
 local lastctrl=nil
 local function colour_read(a)
   local value=rd(a)
+  -- A full scroll-table DMA has no trailing CPU scroll writes. Count
+  -- the last word actually transferred, including the 16-line inset.
+  if dmak==clk() and scrollTop and a>=0x307000 and a<0x307380 and (a&3)==2 then
+    TOPL=math.max(TOPL,scrollTop+(a-0x307000)//4)
+  end
   if a==0x31a000 then LEGACY=true end
   if a>=0x306200 and a<=0x306246 then
     local k=(a-0x306200)//2
@@ -44,6 +49,9 @@ T[3]=s:install_write_tap(0x3e0000,0x3e007f,'regw',safe(function(a,d) if a==0x3e0
 function CNT() return s:read_u16(0xffff00)*0 end
 local function vl() return s:read_u16(0xc00008)>>8 end
 T[4]=s:install_write_tap(0xc00004,0xc00007,'ctl',safe(function(a,d) if went and lastctrl==0xc000 and d==0 and colours[31] then crIndex=0; cpuWords={} else crIndex=nil end
+  if d==0x83 then
+    scrollTop=lastctrl==0x7440 and 16 or (lastctrl==0x7400 and 0 or nil)
+  end
   lastctrl=d
   if false then io.write(string.format('%x ',d)); io.stdout:flush() end; if (d&0xff80)==0x80 or (d&0xfffc)==0x80 then dmak=clk(); DM=(DM or 0)+1 end
   if went and n>went+3 and (d==0x8154 or d==0x8114) then local y=vl(); if y>1 and y<205 then print('SWITCH frame '..n..' line '..y..(d==0x8154 and ' on' or ' off')..' game '..CNT()) end end
